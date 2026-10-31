@@ -14,7 +14,6 @@ from cartopy.mpl.ticker import LongitudeFormatter,LatitudeFormatter
 from matplotlib.colors import ListedColormap,BoundaryNorm
 from matplotlib.patches import Rectangle,Patch
 from matplotlib.lines import Line2D
-from matplotlib.collections import LineCollection
 from matplotlib.legend_handler import HandlerTuple
 plt.rcParams["font.family"]="Times New Roman"
 plt.rcParams["mathtext.fontset"]="custom"
@@ -24,9 +23,6 @@ plt.rcParams["savefig.dpi"]=600
 lu_file=r"H:\Land use\C3S-LC-L4-LCCS-Map-300m-P1Y-2022-v2.1.1.nc"
 shp_file=r"D:/data/map/monsoon_non_monsoon_boundary/monsoon_non_monsoon_boundary.shp"
 precip_shp=r"D:/data/Map/Precipitation boundary/precipitation_boundary_1991_2020.shp"
-boundary_dir=r"D:/data/map/administrative_boundaries"
-marine_shp=r"D:/data/map/maritime_boundaries/korea_japan_maritime_boundary.shp"
-boundary_files={"national":os.path.join(boundary_dir,"national_boundary.shp"),"national2":os.path.join(boundary_dir,"pakistan_india_boundary.shp"),"undetermined":os.path.join(boundary_dir,"china_boundary_dashed_lower.shp"),"national_upper":os.path.join(boundary_dir,"china_boundary_solid_upper.shp"),"military1":os.path.join(boundary_dir,"kashmir_boundary_dashed.shp"),"military2":os.path.join(boundary_dir,"north_south_korea_boundary.shp"),"regional":os.path.join(boundary_dir,"kashmir_region.shp")}
 out_file=r"D:/results/Fig. 0.png"
 center_lat,center_lon=38.735911,105.912572
 lat_buffer,lon_buffer=10*2/3,10
@@ -34,10 +30,6 @@ main_left,main_bottom,main_width,main_height=0.10,0.10,0.78,0.82
 inset_width,inset_height=0.28,0.28
 inset_extent=[65,145,5,60]
 inset_left_offset=0.003
-inset_kashmir_cross_count=2
-inset_korea_cross_count=1
-national_linewidth=0.25
-special_linewidth=0.35
 contour_color="#1f78b4"
 forest_vals=[50,60,61,62,70,71,72,80,81,82,90,160,170]
 grass_vals=[40,100,110,120,121,122,130,140,180]
@@ -119,67 +111,6 @@ def geom_to_lines(geom):
         for g in geom.geoms:
             lines.extend(geom_to_lines(g))
     return lines
-def gdf_to_lines(gdf):
-    lines=[]
-    for geom in gdf.geometry:
-        lines.extend(geom_to_lines(geom))
-    return lines
-def add_lines(ax,lines,color="black",linewidth=0.5,linestyle="-",zorder=4):
-    if not lines:
-        return
-    lc=LineCollection(lines,colors=color,linewidths=linewidth,linestyles=linestyle,zorder=zorder,transform=ccrs.PlateCarree()._as_mpl_transform(ax))
-    ax.add_collection(lc)
-def draw_halo_dashed_boundary(ax,lines,scale=1.0,linewidth=0.35,dashes=(10,5),zorder=6):
-    add_lines(ax,lines,color="white",linewidth=(linewidth+0.35)*scale,linestyle="-",zorder=zorder-0.1)
-    add_lines(ax,lines,color="black",linewidth=linewidth*scale,linestyle=(0,dashes),zorder=zorder)
-def draw_cross_boundary(ax,gdf,scale=1.0,spacing=2.1,zorder=7,count=None):
-    lines=[]
-    for geom in gdf.geometry:
-        if geom is None or geom.is_empty:
-            continue
-        if geom.geom_type=="LineString":
-            parts=[geom]
-        elif geom.geom_type=="MultiLineString":
-            parts=list(geom.geoms)
-        elif geom.geom_type=="GeometryCollection":
-            parts=[g for g in geom.geoms if g.geom_type=="LineString"]
-        else:
-            parts=[]
-        for line in parts:
-            if line.length<=0:
-                continue
-            x,y=line.xy
-            ax.plot(x,y,color="white",linewidth=0.75*scale,linestyle=(0,(4,3)),transform=ccrs.PlateCarree(),zorder=zorder-0.2)
-            ax.plot(x,y,color="black",linewidth=special_linewidth*scale,linestyle=(0,(4,3)),transform=ccrs.PlateCarree(),zorder=zorder-0.1)
-            lines.append(line)
-    points=[]
-    if count is None:
-        for line in lines:
-            points.extend([line.interpolate(d) for d in np.arange(spacing*0.5,line.length,spacing)])
-    elif lines and count>0:
-        lengths=np.array([line.length for line in lines])
-        cumulative=np.cumsum(lengths)
-        for target in np.linspace(0,cumulative[-1],count+2)[1:-1]:
-            k=min(int(np.searchsorted(cumulative,target,side="right")),len(lines)-1)
-            previous=cumulative[k-1] if k>0 else 0
-            points.append(lines[k].interpolate(float(target-previous)))
-    if points:
-        px=[p.x for p in points]
-        py=[p.y for p in points]
-        ax.scatter(px,py,marker="x",s=15*scale,linewidths=1.15*scale,color="white",transform=ccrs.PlateCarree(),zorder=zorder)
-        ax.scatter(px,py,marker="x",s=9*scale,linewidths=0.60*scale,color="black",transform=ccrs.PlateCarree(),zorder=zorder+0.1)
-def draw_boundaries(ax,scale=1.0,inset=False):
-    for key in ["national","national2","national_upper"]:
-        add_lines(ax,boundary_lines[key],color="black",linewidth=national_linewidth*scale,linestyle="-",zorder=4)
-    add_lines(ax,marine_lines,color="black",linewidth=national_linewidth*scale,linestyle="-",zorder=4)
-    draw_halo_dashed_boundary(ax,boundary_lines["undetermined"],scale=scale,linewidth=special_linewidth,dashes=(10,5),zorder=6)
-    if inset:
-        draw_cross_boundary(ax,boundary_layers["military1"],scale=scale,spacing=2.1/scale,zorder=7,count=inset_kashmir_cross_count)
-        draw_cross_boundary(ax,boundary_layers["military2"],scale=scale,spacing=2.1/scale,zorder=7,count=inset_korea_cross_count)
-    else:
-        draw_cross_boundary(ax,boundary_layers["military1"],scale=scale,spacing=2.1/scale,zorder=7)
-        draw_cross_boundary(ax,boundary_layers["military2"],scale=scale,spacing=2.1/scale,zorder=7)
-    draw_halo_dashed_boundary(ax,boundary_lines["regional"],scale=scale,linewidth=special_linewidth,dashes=(12,5.5),zorder=6)
 def draw_capitals(ax,extent,fontsize=8,marker_size=70):
     xmin,xmax,ymin,ymax=extent
     for name,lon,lat in capital_cities:
@@ -187,10 +118,6 @@ def draw_capitals(ax,extent,fontsize=8,marker_size=70):
             ax.scatter(lon,lat,s=marker_size,facecolors="white",edgecolors="black",marker="o",linewidths=1.05,transform=ccrs.PlateCarree(),zorder=61)
             ax.scatter(lon,lat,s=marker_size*0.28,facecolors="white",edgecolors="black",marker="o",linewidths=0.80,transform=ccrs.PlateCarree(),zorder=62)
             ax.annotate(name,xy=(lon,lat),xycoords=ccrs.PlateCarree()._as_mpl_transform(ax),xytext=(0,-7),textcoords="offset points",fontsize=fontsize,color="black",ha="center",va="top",zorder=63,bbox=dict(facecolor="white",edgecolor="none",pad=0.05,alpha=0.75))
-boundary_layers={k:to_wgs84(gpd.read_file(v)) for k,v in boundary_files.items()}
-marine_boundary=to_wgs84(gpd.read_file(marine_shp))
-boundary_lines={k:gdf_to_lines(v) for k,v in boundary_layers.items()}
-marine_lines=gdf_to_lines(marine_boundary)
 lat_min,lat_max=center_lat-lat_buffer,center_lat+lat_buffer
 lon_min,lon_max=center_lon-lon_buffer,center_lon+lon_buffer
 lu_ds=xr.open_dataset(lu_file)
@@ -239,7 +166,6 @@ for level in [200,400,600]:
         seg=max(segments,key=lambda a:np.sum(np.hypot(np.diff(a[:,0]),np.diff(a[:,1]))))
         xlab,ylab,ang=label_on_line(seg,lon_min,lon_max,lat_min,lat_max)
         ax.text(xlab,ylab,f"{level} mm",fontsize=12,ha="center",va="center",rotation=ang,rotation_mode="anchor",color=contour_color,transform=ccrs.PlateCarree(),bbox=dict(facecolor="white",edgecolor="none",pad=0.10,alpha=1.0),zorder=5,clip_on=True)
-draw_boundaries(ax,1.0,inset=False)
 draw_capitals(ax,[lon_min,lon_max,lat_min,lat_max],fontsize=8,marker_size=70)
 ax.scatter(center_lon,center_lat,s=85,facecolors="none",edgecolors="red",marker="o",linewidths=1.3,transform=ccrs.PlateCarree(),zorder=65)
 xticks=np.arange(np.ceil(lon_min/5)*5,np.floor(lon_max/5)*5+0.1,5)
@@ -250,8 +176,8 @@ ax.xaxis.set_major_formatter(LongitudeFormatter(number_format=".0f"))
 ax.yaxis.set_major_formatter(LatitudeFormatter(number_format=".0f"))
 ax.tick_params(axis="both",which="major",direction="out",length=4,width=0.8,labelsize=10,top=False,right=False)
 city_legend=(Line2D([0],[0],marker="o",markerfacecolor="white",markeredgecolor="black",markeredgewidth=1.05,markersize=7,linestyle="None"),Line2D([0],[0],marker="o",markerfacecolor="white",markeredgecolor="black",markeredgewidth=0.80,markersize=7*np.sqrt(0.28),linestyle="None"))
-legend_elements=[Patch(facecolor="#228B22",edgecolor="none"),Patch(facecolor="#ADFF2F",edgecolor="none"),Patch(facecolor="#DEB887",edgecolor="none"),Patch(facecolor="#FFFF00",edgecolor="none"),Patch(facecolor="#4da3ff",edgecolor="none"),Line2D([0],[0],marker="o",color="red",markerfacecolor="none",markeredgecolor="red",markersize=8,linewidth=0),city_legend,Line2D([0],[0],color=contour_color,lw=1.5,linestyle="--"),Line2D([0],[0],color="red",lw=1.4,linestyle="--"),Line2D([0],[0],color="black",lw=national_linewidth)]
-legend_labels=["Forest","Grassland","Desert","Cropland","Lakes","Study site","City","Precipitation boundary","Monsoon boundary","National boundary"]
+legend_elements=[Patch(facecolor="#228B22",edgecolor="none"),Patch(facecolor="#ADFF2F",edgecolor="none"),Patch(facecolor="#DEB887",edgecolor="none"),Patch(facecolor="#FFFF00",edgecolor="none"),Patch(facecolor="#4da3ff",edgecolor="none"),Line2D([0],[0],marker="o",color="red",markerfacecolor="none",markeredgecolor="red",markersize=8,linewidth=0),city_legend,Line2D([0],[0],color=contour_color,lw=1.5,linestyle="--"),Line2D([0],[0],color="red",lw=1.4,linestyle="--")]
+legend_labels=["Forest","Grassland","Desert","Cropland","Lakes","Study site","City","Precipitation boundary","Monsoon boundary"]
 leg=ax.legend(handles=legend_elements,labels=legend_labels,handler_map={tuple:HandlerTuple(ndivide=1,pad=0)},loc="upper right",bbox_to_anchor=(0.995,0.995),frameon=True,facecolor="white",framealpha=0.95,edgecolor="none",fontsize=8.5,borderpad=0.35,labelspacing=0.45,handlelength=2.0,handletextpad=0.6,ncol=2,columnspacing=0.9)
 leg.set_zorder(70)
 fig.canvas.draw()
@@ -261,7 +187,7 @@ inset_left=max(map_bbox_fig.x0-0.022-inset_left_offset,0.01)
 inset_bottom=map_bbox_fig.y1-inset_height
 axins=fig.add_axes([inset_left,inset_bottom,inset_width,inset_height],projection=ccrs.PlateCarree())
 base_map(axins,inset_extent)
-draw_boundaries(axins,0.85,inset=True)
+axins.add_feature(cfeature.COASTLINE.with_scale("50m"),edgecolor="#808080",linewidth=0.6,zorder=4)
 monsoon_line.plot(ax=axins,facecolor="none",edgecolor="red",linewidth=0.8,linestyle="--",transform=ccrs.PlateCarree(),zorder=45)
 axins.add_patch(Rectangle((lon_min,lat_min),lon_max-lon_min,lat_max-lat_min,fill=False,edgecolor="black",linewidth=1.2,transform=ccrs.PlateCarree(),zorder=50))
 axins.scatter(center_lon,center_lat,s=35,facecolors="none",edgecolors="red",marker="o",linewidths=0.9,transform=ccrs.PlateCarree(),zorder=60)
@@ -270,4 +196,4 @@ axins.set_yticks([])
 os.makedirs(os.path.dirname(out_file),exist_ok=True)
 plt.savefig(out_file,bbox_inches="tight")
 plt.close()
-print('✅ Saved figure:', out_file)
+print('✅ Saved figure:',out_file)
