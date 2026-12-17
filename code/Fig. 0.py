@@ -1,12 +1,13 @@
-
 import os
 import numpy as np
 import xarray as xr
 import geopandas as gpd
+import matplotlib
+matplotlib.use('Agg')
 import matplotlib.pyplot as plt
 import cartopy
 from cartopy.io.shapereader import NEShpDownloader
-_ne_template=r"D:/data/map/natural_earth/{category}/{name}/{resolution}/ne_{resolution}_{name}.shp"
+_ne_template=r"D:/data/01 Map/natural_earth/{category}/{name}/{resolution}/ne_{resolution}_{name}.shp"
 cartopy.config["downloaders"][("shapefiles","natural_earth")]=NEShpDownloader(target_path_template=_ne_template,pre_downloaded_path_template=_ne_template)
 import cartopy.crs as ccrs
 import cartopy.feature as cfeature
@@ -21,15 +22,15 @@ plt.rcParams["mathtext.rm"]="Times New Roman"
 plt.rcParams["figure.dpi"]=600
 plt.rcParams["savefig.dpi"]=600
 lu_file=r"H:\Land use\C3S-LC-L4-LCCS-Map-300m-P1Y-2022-v2.1.1.nc"
-shp_file=r"D:/data/map/monsoon_non_monsoon_boundary/monsoon_non_monsoon_boundary.shp"
-precip_shp=r"D:/data/Map/Precipitation boundary/precipitation_boundary_1991_2020.shp"
+shp_file=r"D:/data/01 Map/monsoon_boundary_smooth/monsoon_boundary_smooth.shp"
+precip_shp=r"D:/data/01 Map/Precipitation boundary/precipitation_boundary_1991_2020.shp"
 out_file=r"D:/results/Fig. 0.png"
 center_lat,center_lon=38.735911,105.912572
 lat_buffer,lon_buffer=10*2/3,10
 main_left,main_bottom,main_width,main_height=0.10,0.10,0.78,0.82
-inset_width,inset_height=0.28,0.28
+inset_height=0.28
 inset_extent=[65,145,5,60]
-inset_left_offset=0.003
+
 contour_color="#1f78b4"
 forest_vals=[50,60,61,62,70,71,72,80,81,82,90,160,170]
 grass_vals=[40,100,110,120,121,122,130,140,180]
@@ -183,12 +184,26 @@ leg.set_zorder(70)
 fig.canvas.draw()
 renderer=fig.canvas.get_renderer()
 map_bbox_fig=fig.transFigure.inverted().transform_bbox(ax.patch.get_window_extent(renderer))
-inset_left=max(map_bbox_fig.x0-0.022-inset_left_offset,0.01)
+# Equidistant cylindrical inset, with true scale at 30 N on the sphere.
+# x is proportional to longitude * cos(standard parallel), y to latitude.
+standard_parallel=30.0
+lon_scale=np.cos(np.deg2rad(standard_parallel))
+west,east,south,north=inset_extent
+inset_width=inset_height*(fig.get_figheight()/fig.get_figwidth())*(east-west)*lon_scale/(north-south)
+inset_left=map_bbox_fig.x0
 inset_bottom=map_bbox_fig.y1-inset_height
 axins=fig.add_axes([inset_left,inset_bottom,inset_width,inset_height],projection=ccrs.PlateCarree())
-base_map(axins,inset_extent)
-axins.add_feature(cfeature.COASTLINE.with_scale("50m"),edgecolor="#808080",linewidth=0.6,zorder=4)
-monsoon_line.plot(ax=axins,facecolor="none",edgecolor="red",linewidth=0.8,linestyle="--",transform=ccrs.PlateCarree(),zorder=45)
+
+axins.set_extent(inset_extent, crs=ccrs.PlateCarree())
+axins.set_aspect(1.0/lon_scale, adjustable="box", anchor="NW")
+axins.set_facecolor("#91c9f7")
+axins.add_feature(cfeature.LAND.with_scale("50m"), facecolor="#d9d9d9", edgecolor="none", zorder=1)
+axins.add_feature(cfeature.LAKES.with_scale("50m"), facecolor="#4da3ff", edgecolor="#4da3ff", linewidth=0.10, zorder=2)
+axins.add_feature(cfeature.COASTLINE.with_scale("50m"), edgecolor="#727980", linewidth=0.21, zorder=4)
+for geom in monsoon_line.geometry:
+    for line in geom_to_lines(geom):
+        axins.plot(line[:,0], line[:,1], color="red", linewidth=0.8, linestyle="--",
+                   transform=ccrs.PlateCarree(), zorder=45)
 axins.add_patch(Rectangle((lon_min,lat_min),lon_max-lon_min,lat_max-lat_min,fill=False,edgecolor="black",linewidth=1.2,transform=ccrs.PlateCarree(),zorder=50))
 axins.scatter(center_lon,center_lat,s=35,facecolors="none",edgecolors="red",marker="o",linewidths=0.9,transform=ccrs.PlateCarree(),zorder=60)
 axins.set_xticks([])
@@ -196,4 +211,4 @@ axins.set_yticks([])
 os.makedirs(os.path.dirname(out_file),exist_ok=True)
 plt.savefig(out_file,bbox_inches="tight")
 plt.close()
-print('✅ Saved figure:',out_file)
+print('Saved figure:',out_file)

@@ -1,121 +1,166 @@
-import os
+"""Seasonal TWD dynamics using the same trees and reference as Fig. 7.
+
+For each tree, express the centred seven-day mean as percent change from its
+mean over 14 June to 21 August of 2019 and 2020, then take the group median.
+Only complete windows are shown. Shading shows the Fig. 7 baseline window.
+Identify dates independently for each metric. The first day must have the
+specified direction (SSL lower than SPH for growth, higher for TWD). In the
+seven days starting then, a strict majority must have this direction, with
+no reversals. Tied days are neutral. A descriptive, retrospective rule only.
+TWD denotes the daily maximum tree water deficit.
+"""
+from pathlib import Path
 import numpy as np
 import pandas as pd
-import matplotlib.pyplot as plt
 import matplotlib as mpl
-import matplotlib.dates as mdates
+mpl.use("Agg")
+from matplotlib import pyplot as plt, dates as mdates
+from matplotlib.lines import Line2D
 from matplotlib.patches import Patch
-mpl.rcParams["font.family"]="Times New Roman"
-mpl.rcParams["mathtext.fontset"]="custom"
-mpl.rcParams["mathtext.rm"]="Times New Roman"
-mpl.rcParams["mathtext.it"]="Times New Roman:italic"
-mpl.rcParams["savefig.dpi"]=600
-mpl.rcParams["font.size"]=26
-mpl.rcParams["axes.labelsize"]=30
-mpl.rcParams["xtick.labelsize"]=24
-mpl.rcParams["ytick.labelsize"]=24
-mpl.rcParams["legend.fontsize"]=21
-mpl.rcParams["axes.linewidth"]=1.8
-baseline_years=[2019,2020]
-start_2021=pd.Timestamp("2021-04-30")
-start_2023=pd.Timestamp("2023-05-24")
-growth_dir=r"D:/data/Processed data/Growth/standardized"
-twd_dir=r"D:/data/Processed data/TWD/standardized"
-out_png=r"D:/results/Fig. 6.png"
-os.makedirs(os.path.dirname(out_png),exist_ok=True)
-colors={"growth":"#7B3294","twd":"#8C510A"}
-ref_values=[(45,55),(170,190),(25,35),(200,220)]
-legend_settings=[("lower center",(0.52,0.04)),("upper left",(0.09,0.88)),("upper center",(0.52,0.87)),("lower right",(0.98,0.04))]
-def read_biweight(path):
-    df=pd.read_csv(path)
-    df["Date"]=pd.to_datetime(df["Date"],errors="coerce")
-    df["Biweight_chronology"]=pd.to_numeric(df["Biweight_chronology"],errors="coerce")
-    df=df.dropna(subset=["Date","Biweight_chronology"]).sort_values("Date").copy()
-    df["year"]=df["Date"].dt.year
-    return df
-def standardize_with_ref(series,ref):
-    s=pd.to_numeric(series,errors="coerce")
-    r=pd.to_numeric(ref,errors="coerce")
-    m=r.mean()
-    sd=r.std(ddof=0)
-    if pd.isna(sd) or sd==0:
-        return pd.Series(s-m,index=s.index)
-    return (s-m)/sd
-def normalize_twd(dfs):
-    sph,spl,ssl=dfs
-    live_ref=pd.concat([sph.loc[sph["year"].isin(baseline_years),"Biweight_chronology"],spl.loc[spl["year"].isin(baseline_years),"Biweight_chronology"]],ignore_index=True)
-    dead_ref=ssl.loc[ssl["year"].isin(baseline_years),"Biweight_chronology"]
-    if live_ref.empty or dead_ref.empty:
-        raise ValueError("No TWD observations for the 2019-2020 reference period")
-    for df in (sph,spl):
-        df["relative_raw"]=standardize_with_ref(df["Biweight_chronology"],live_ref)
-    ssl["relative_raw"]=standardize_with_ref(ssl["Biweight_chronology"],dead_ref)
-    pooled=pd.concat([sph["relative_raw"],spl["relative_raw"],ssl["relative_raw"]],ignore_index=True)
-    vmin=pooled.min()
-    vmax=pooled.max()
-    if not np.isfinite(vmin) or not np.isfinite(vmax) or vmax==vmin:
-        raise ValueError("Cannot perform min-max normalization of TWD")
-    for df in (sph,spl,ssl):
-        df["relative"]=(df["relative_raw"]-vmin)/(vmax-vmin)
-    return dfs
-def cumulative_ratio(dfs,col,start,end):
-    frames=[]
-    for df,name in zip(dfs,["sph","spl","dead"]):
-        d=df.loc[df["Date"].between(start,end),["Date",col]].dropna().sort_values("Date").copy()
-        if d.empty:
-            raise ValueError(f"No {name} records between {start.date()} and {end.date()}")
-        d=d.groupby("Date",as_index=False)[col].mean()
-        d[name]=d[col].cumsum()
-        frames.append(d.set_index("Date")[[name]])
-    out=pd.concat(frames,axis=1).sort_index().ffill()
-    out["ratio_sph"]=np.where(out["sph"]!=0,out["dead"]/out["sph"]*100,np.nan)
-    out["ratio_spl"]=np.where(out["spl"]!=0,out["dead"]/out["spl"]*100,np.nan)
-    out["low"]=out[["ratio_sph","ratio_spl"]].min(axis=1)
-    out["high"]=out[["ratio_sph","ratio_spl"]].max(axis=1)
-    out["mid"]=out[["ratio_sph","ratio_spl"]].mean(axis=1)
-    out=out.replace([np.inf,-np.inf],np.nan).dropna(subset=["mid"])
-    if out.empty:
-        raise ValueError(f"No finite dead/live ratios between {start.date()} and {end.date()}")
-    return out.reset_index()
-def final_date(dfs,year,start):
-    ends=[df.loc[(df["year"]==year)&(df["Date"]>=start),"Date"].max() for df in dfs]
-    ends=[e for e in ends if pd.notna(e)]
-    if not ends:
-        raise ValueError(f"No valid observations in {year}")
-    return min(max(ends),pd.Timestamp(f"{year}-12-31"))
-growth=[read_biweight(os.path.join(growth_dir,f"{name}.csv")) for name in ["SPH","SPL","SSL"]]
-twd=normalize_twd([read_biweight(os.path.join(twd_dir,f"daily_twd_{name}.csv")) for name in ["SPH","SPL","SSL"]])
-end_2021=final_date(growth+twd,2021,start_2021)
-end_2023=final_date(growth+twd,2023,start_2023)
-series=[cumulative_ratio(growth,"Biweight_chronology",start_2021,end_2021),cumulative_ratio(twd,"relative",start_2021,end_2021),cumulative_ratio(growth,"Biweight_chronology",start_2023,end_2023),cumulative_ratio(twd,"relative",start_2023,end_2023)]
-fig,axs=plt.subplots(4,1,figsize=(18,23),sharex=False)
-labels=["A","B","C","D"]
-years=[2021,2021,2023,2023]
-for i,(ax,d) in enumerate(zip(axs,series)):
-    color=colors["growth"] if i%2==0 else colors["twd"]
-    ax.fill_between(d["Date"].to_numpy(),d["low"].to_numpy(),d["high"].to_numpy(),color=color,alpha=0.22,linewidth=0,zorder=2)
-    line,=ax.plot(d["Date"],d["mid"],linewidth=3.5,color=color,label="Mean dead/live ratio",zorder=4)
-    for v in ref_values[i]:
-        ax.axhline(v,color="#999999",linestyle="--",linewidth=1.8,alpha=0.75,zorder=1)
-    ax.set_ylabel("Cumulative growth\nratio (%)" if i%2==0 else "Cumulative normalized\nTWD ratio (%)",fontsize=30)
-    handles=[line,Patch(facecolor=color,edgecolor="none",alpha=0.22,label="Dead/live ratio range")]
-    loc,bbox=legend_settings[i]
-    ax.legend(handles=handles,loc=loc,bbox_to_anchor=bbox,ncol=2,frameon=False,fontsize=21,handlelength=2.5,columnspacing=1.7,handletextpad=0.7)
-    ax.text(0.01,0.96,labels[i],transform=ax.transAxes,fontsize=32,fontweight="bold",va="top",ha="left")
-    ax.text(0.98,0.96,str(years[i]),transform=ax.transAxes,fontsize=27,fontweight="bold",va="top",ha="right")
-    ax.spines["top"].set_visible(False)
-    ax.spines["right"].set_visible(False)
-    ax.tick_params(axis="both",which="major",direction="out",length=8,width=1.8,labelsize=24)
-    ax.yaxis.set_label_coords(-0.05,0.5)
-    start,end=(start_2021,end_2021) if i<2 else (start_2023,end_2023)
-    ax.set_xlim(start,end)
-    xpos=end-pd.Timedelta(days=15 if i==3 else 6)
-    for v in ref_values[i]:
-        ax.text(xpos,v,str(v),ha="left",va="bottom",fontsize=23,color="#777777")
-    ax.xaxis.set_major_locator(mdates.MonthLocator(bymonthday=1,interval=1))
-    ax.xaxis.set_major_formatter(mdates.DateFormatter("%m/%d"))
-    plt.setp(ax.get_xticklabels(),rotation=0,ha="center",fontsize=24)
-plt.subplots_adjust(left=0.15,right=0.97,bottom=0.06,top=0.98,hspace=0.20)
-plt.savefig(out_png,dpi=600,bbox_inches="tight")
-plt.close()
-print('✅ Saved figure:',out_png)
+
+DATA_ROOT = Path("D:/data")
+METRIC = "TWD"
+PATTERN = "09 TWD/daily_twd_{}.csv"
+TARGET = Path("D:/results/Fig. 6.png")
+REFERENCE = (2019, 2020)
+DATES = {2019:("06-14", "08-24"), 2020:("04-16", "08-24"),
+         2021:("04-01", "08-21"), 2022:("04-13", "08-29"), 2023:("04-06", "08-27")}
+FOCAL_YEARS = (2021, 2023)
+SMOOTH_DAYS = 7
+CHECK_DAYS = 7
+COLORS = {"SPH":"#2467A1", "SPL":"#007E79", "SSL":"#B44920"}
+INK = "#202C3A"
+
+
+def input_data(group):
+    path = DATA_ROOT / PATTERN.format(group)
+    data = pd.read_csv(path, parse_dates=["Date"], index_col="Date").sort_index()
+    if not data.index.is_unique or not all(c.startswith(group) for c in data.columns):
+        raise ValueError(f"Check dates or tree IDs in {path}")
+    blocks = {}
+    for y, (start, end) in DATES.items():
+        dates = pd.date_range(f"{y}-{start}", f"{y}-{end}")
+        frame = data.reindex(dates).astype(float)
+        if not np.isfinite(frame.values).all() or (frame < 0).any().any():
+            raise ValueError(f"Missing or invalid daily observations in {path}, {y}")
+        blocks[y] = frame
+    reference = pd.concat([blocks[y].loc[f"{y}-06-14":f"{y}-08-21"] for y in REFERENCE])
+    if len(reference) != 69 * len(REFERENCE):
+        raise ValueError("Incomplete baseline")
+    mean = reference.mean()
+    if (mean <= 0).any():
+        raise ValueError(f"Nonpositive baseline in {path}")
+    return blocks, mean
+
+
+def compute(window=SMOOTH_DAYS):
+    if window < 1 or window % 2 == 0:
+        raise ValueError("Use an odd, positive number of days")
+    curves = {}
+    counts = {}
+    for group in COLORS:
+        blocks, mean = input_data(group)
+        counts[group] = len(mean)
+        for y, frame in blocks.items():
+            smooth = frame.rolling(window, center=True, min_periods=window).mean().dropna()
+            change = 100 * (smooth.div(mean, axis=1) - 1)
+            curves[y, group] = change.median(axis=1)
+    return curves, counts
+
+
+def first_date(gap, days=CHECK_DAYS):
+    """Positive gap means the target direction. Require full calendar days."""
+    if days < 1:
+        raise ValueError("days must be positive")
+    if gap.empty:
+        return None
+    gap = gap.sort_index().asfreq("D")
+    for start in range(len(gap) - days + 1):
+        block = gap.iloc[start:start + days].to_numpy()
+        if (np.isfinite(block).all() and block[0] > 0 and (block >= 0).all()
+                and np.count_nonzero(block > 0) > days / 2):
+            return gap.index[start]
+    return None
+
+
+def find_markers(curves):
+    print("Date comparison:", "SSL < SPH" if METRIC == "Growth" else "SSL > SPH")
+    markers = {}
+    for y in DATES:
+        ssl, sph = curves[y, "SSL"], curves[y, "SPH"]
+        gap = sph - ssl if METRIC == "Growth" else ssl - sph
+        event = first_date(gap)
+        if event is None:
+            print(f"{METRIC} {y}: no qualifying {CHECK_DAYS}-day interval")
+        else:
+            block = gap.loc[event:].iloc[:CHECK_DAYS]
+            print(f"{METRIC} {y}: {event.date()} through {block.index[-1].date()}, "
+                  f"directional days = {(block > 0).sum()}, ties = {(block == 0).sum()}")
+            if y in FOCAL_YEARS:
+                markers[y] = event
+        if y in FOCAL_YEARS:
+            for days in (5, 9):
+                check = first_date(gap, days)
+                print(f"  {days}-day persistence check: {check.date() if check is not None else 'none'}")
+    return markers
+
+
+def calendar(md):
+    return pd.Timestamp("2000-" + md)
+
+
+def draw(curves, counts, target=TARGET, dpi=600):
+    markers = find_markers(curves)
+    mpl.rcParams.update({"font.family":"Times New Roman", "font.size":16,
+                         "xtick.direction":"out", "ytick.direction":"out",
+                         "axes.unicode_minus":True, "text.color":INK, "axes.labelcolor":INK})
+    fig, axes = plt.subplots(len(DATES), 1, figsize=(14.0, 11.5), sharex=True, sharey=True)
+    fig.subplots_adjust(left=.091, right=.939, bottom=.074, top=.938, hspace=.161)
+    shade = "#EFF3F7"
+    handles = [Line2D([], [], color=color, lw=2.8, label=f"{g} (n = {counts[g]})")
+               for g, color in COLORS.items()]
+    handles.append(Patch(facecolor=shade, edgecolor="#C5D0DB", label="Reference window (14 Jun–21 Aug)"))
+    fig.legend(handles=handles, ncol=4, frameon=False, loc="upper center",
+               bbox_to_anchor=(.515, .997), handletextpad=.55, columnspacing=1.65, fontsize=16)
+    for i, (y, ax) in enumerate(zip(DATES, axes)):
+        ax.set_ylim(-115, 360)
+        ax.set_yticks([-100, 0, 100, 200, 300])
+        ax.set_xlim(calendar("04-01"), calendar("08-30"))
+        ax.axvspan(calendar("06-14")-pd.Timedelta(hours=12), calendar("08-21")+pd.Timedelta(hours=12),
+                   facecolor=shade, lw=0, zorder=0)
+        ax.axhline(0, color="#85939F", lw=1.12, ls=(0,(5,3.5)), zorder=1)
+        ax.xaxis.set_major_locator(mdates.MonthLocator(bymonthday=1))
+        ax.xaxis.set_major_formatter(mdates.DateFormatter("%m/%d"))
+        ax.grid(axis="x", color="#D7DFE6", linewidth=.75)
+        ax.tick_params(axis="both", colors=INK, labelsize=14.2, pad=5, length=4)
+        ax.tick_params(axis="x", labelbottom=i==len(DATES)-1, pad=4)
+        ax.spines[["top","right"]].set_visible(False)
+        for side in ("left","bottom"):
+            ax.spines[side].set_color("#70818D")
+            ax.spines[side].set_linewidth(.9)
+        ax.text(.013,.94,"ABCDE"[i], transform=ax.transAxes, fontsize=19, weight="bold", va="top")
+        ax.text(1.011,.50,str(y), transform=ax.transAxes, fontsize=18, weight="bold", va="center", ha="left")
+        if y in markers:
+            event = markers[y].replace(year=2000)
+            ax.axvline(event, ymin=0, ymax=.75, lw=1.3, color="#414B56", ls=(0,(4,3)), zorder=2)
+            ax.text(event,.78,event.strftime("%m/%d"), bbox=dict(facecolor="white", edgecolor="none", pad=0.7), va="bottom", ha="center", fontsize=14,
+                    transform=ax.get_xaxis_transform())
+        for g, color in COLORS.items():
+            series = curves[y, g]
+            x = series.index.map(lambda t: t.replace(year=2000))
+            if series.min() < ax.get_ylim()[0] or series.max() > ax.get_ylim()[1]:
+                raise ValueError(f"Review axis limits for {y}, {g}")
+            ax.plot(x, series.to_numpy(), color=color, lw=2.15, alpha=.95, solid_capstyle="round", zorder=3)
+    # Anchor the shared title to the central axis so the gap follows the tick labels.
+    axes[len(axes)//2].set_ylabel("TWD change from 2019–2020 mean (%)", fontsize=20, labelpad=8)
+    axes[-1].set_xlabel("Date", labelpad=5, fontsize=17)
+    target = Path(target)
+    target.parent.mkdir(parents=True, exist_ok=True)
+    fig.savefig(target, dpi=dpi, bbox_inches="tight", pad_inches=.15, facecolor="white")
+    plt.close(fig)
+
+
+if __name__ == "__main__":
+    curves, counts = compute()
+    draw(curves, counts)
+    print("Saved", TARGET)

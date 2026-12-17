@@ -1,121 +1,234 @@
+"""Figure 4: paired chronology-scale mixed models and first-difference correlations.
+
+Run with Python on the data workstation. Dependencies: numpy, pandas, scipy,
+matplotlib and R with lme4. Only Fig. 4.png is written to D:/results.
+
+A/C/E are RWI and B/D/F are LWBI. A-B are live and C-D are dead trees.
+A-D: first-difference Pearson correlations on common years. The labels in
+parentheses are unweighted means of the four monthly correlations (May-Aug).
+E-F: average group x climate interaction from four paired monthly LMMs,
+one per month per variable and proxy. With paired standardized chronologies
+this coefficient equals the dead-minus-live correlation difference.
+The circular block bootstrap resamples paired years, NOT individual trees.
+Intervals are pointwise, conditional on the observed chronologies.
+A single star marks unadjusted two-sided P < 0.05 across A-F.
+A-D test monthly Pearson correlations. E-F test average group differences
+using the paired block bootstrap, with pointwise 95% intervals.
+BH-adjusted values are still calculated and reported in the console.
+"""
 import os
+import shutil
+import subprocess
+import tempfile
+from pathlib import Path
+
+os.environ["OPENBLAS_NUM_THREADS"] = "1"
 import numpy as np
 import pandas as pd
-import matplotlib.pyplot as plt
+from scipy.stats import pearsonr, false_discovery_control
 import matplotlib as mpl
-import matplotlib.dates as mdates
-from matplotlib.lines import Line2D
-from matplotlib.patches import Patch
-mpl.rcParams["font.family"]="Times New Roman"
-mpl.rcParams["mathtext.fontset"]="custom"
-mpl.rcParams["mathtext.rm"]="Times New Roman"
-mpl.rcParams["savefig.dpi"]=600
-mpl.rcParams["font.size"]=18
-mpl.rcParams["axes.labelsize"]=20
-mpl.rcParams["xtick.labelsize"]=16
-mpl.rcParams["legend.fontsize"]=16
-in_dir=r"D:/data/Processed data/Growth/standardized"
-file_sph=os.path.join(in_dir,"SPH.csv")
-file_spl=os.path.join(in_dir,"SPL.csv")
-file_ssl=os.path.join(in_dir,"SSL.csv")
-out_png=r"D:/results/Fig. 4.png"
-os.makedirs(os.path.dirname(out_png),exist_ok=True)
-years=[2019,2020,2021,2022,2023]
-offset=1.25
-living_color="#2873A8"
-dead_color="#C84C42"
-baseline_color="#6A6A6A"
-xmin=pd.Timestamp("2000-03-26")
-xmax=pd.Timestamp("2000-08-29")
-x_axis=pd.Timestamp("2000-04-01")
-x_label=pd.Timestamp("2000-03-31")
-x_year=pd.Timestamp("2000-04-04")
-x_year_right=xmax-pd.Timedelta(days=3)
-event_date=pd.Timestamp("2000-05-23")
-month_ticks=pd.date_range("2000-04-01","2000-08-01",freq="MS")
-tick_length=0.09
-tick_width=1.8
-def apply_minmax(s,vmin,vmax):
-    s=pd.to_numeric(s,errors="coerce")
-    if pd.isna(vmin) or pd.isna(vmax) or vmax==vmin:
-        return pd.Series(np.zeros(len(s)),index=s.index)
-    return (s-vmin)/(vmax-vmin)
-def minmax_series(s):
-    s=pd.to_numeric(s,errors="coerce")
-    vmin=s.min()
-    vmax=s.max()
-    if pd.isna(vmin) or pd.isna(vmax) or vmax==vmin:
-        return pd.Series(np.zeros(len(s)),index=s.index)
-    return (s-vmin)/(vmax-vmin)
-def read_file(path):
-    df=pd.read_csv(path)
-    df["Date"]=pd.to_datetime(df["Date"],errors="coerce")
-    df["Biweight_chronology"]=pd.to_numeric(df["Biweight_chronology"],errors="coerce")
-    df=df.dropna(subset=["Date","Biweight_chronology"]).sort_values("Date").copy()
-    df["year"]=df["Date"].dt.year
-    df=df[df["year"].isin(years)].copy()
-    df["plot_date"]=pd.to_datetime("2000-"+df["Date"].dt.strftime("%m-%d"))
-    return df
-df_sph=read_file(file_sph)
-df_spl=read_file(file_spl)
-df_ssl=read_file(file_ssl)
-live_values=pd.concat([df_sph["Biweight_chronology"],df_spl["Biweight_chronology"]],ignore_index=True)
-live_vmin=live_values.min()
-live_vmax=live_values.max()
-df_sph["relative"]=apply_minmax(df_sph["Biweight_chronology"],live_vmin,live_vmax)
-df_spl["relative"]=apply_minmax(df_spl["Biweight_chronology"],live_vmin,live_vmax)
-df_ssl["relative"]=minmax_series(df_ssl["Biweight_chronology"])
-df_sph["group"]="SPH"
-df_spl["group"]="SPL"
-df_live=pd.concat([df_sph,df_spl],ignore_index=True)
-df_live_range=df_live.groupby(["year","plot_date"],as_index=False)["relative"].agg(live_min="min",live_max="max")
-fig,ax=plt.subplots(figsize=(11.5,8))
-fig.subplots_adjust(left=0.14,right=0.97,bottom=0.12,top=0.88)
-for i,year in enumerate(years):
-    base=(len(years)-1-i)*offset
-    d1=df_live_range[df_live_range["year"]==year].sort_values("plot_date")
-    d2=df_ssl[df_ssl["year"]==year].sort_values("plot_date")
-    x1=d1["plot_date"].to_numpy()
-    y1_low=(d1["live_min"]+base).to_numpy(dtype=float)
-    y1_high=(d1["live_max"]+base).to_numpy(dtype=float)
-    x2=d2["plot_date"].to_numpy()
-    y2=(d2["relative"]+base).to_numpy(dtype=float)
-    ax.plot([x_axis,xmax],[base,base],color=baseline_color,linewidth=0.75,alpha=0.75,zorder=1)
-    ax.plot([x_axis,x_axis],[base,base+1],color=baseline_color,linewidth=0.9,zorder=2)
-    ax.plot([x_axis,pd.Timestamp("2000-04-03")],[base+1,base+1],color=baseline_color,linewidth=0.9,zorder=2)
-    for tick_date in month_ticks:
-        if x_axis<=tick_date<=xmax:
-            ax.plot([tick_date,tick_date],[base,base-tick_length],color=baseline_color,linewidth=tick_width,zorder=20,clip_on=False,solid_capstyle="butt")
-    if len(d1)>0:
-        ax.fill_between(x1,y1_low,y1_high,color=living_color,alpha=0.28,linewidth=0,zorder=3)
-        ax.plot(x1,y1_low,color=living_color,linewidth=1.35,alpha=0.85,zorder=4)
-        ax.plot(x1,y1_high,color=living_color,linewidth=1.35,alpha=0.85,zorder=4)
-    if len(d2)>0:
-        ax.plot(x2,y2,color=dead_color,linewidth=2.5,alpha=0.95,zorder=6,solid_capstyle="round")
-    ax.text(x_label,base,"0",ha="right",va="center",fontsize=14,color="#444444")
-    ax.text(x_label,base+1,"1",ha="right",va="center",fontsize=14,color="#444444")
-    ax.text(x_year,base+0.98,"ABCDE"[i],ha="left",va="top",fontsize=18,fontweight="bold",color="#333333",zorder=10)
-    ax.text(x_year_right,base+0.98,str(year),ha="right",va="top",fontsize=18,fontweight="bold",color="#333333",zorder=10)
-ax.plot([event_date,event_date],[0,0.65],color="#333333",linestyle=(0,(4,3)),linewidth=1.6,zorder=8)
-ax.text(event_date,0.75,"05/23",ha="center",va="bottom",fontsize=15,color="#333333",bbox=dict(facecolor="white",edgecolor="none",alpha=0.9,pad=1.5),zorder=9)
-event_2021=pd.Timestamp("2000-04-29")
-base_2021=(len(years)-1-years.index(2021))*offset
-ax.plot([event_2021,event_2021],[base_2021,base_2021+0.65],color="#333333",linestyle=(0,(4,3)),linewidth=1.6,zorder=8)
-ax.text(event_2021,base_2021+0.75,"04/29",ha="center",va="bottom",fontsize=15,color="#333333",bbox=dict(facecolor="white",edgecolor="none",alpha=0.9,pad=1.5),zorder=9)
-ax.set_xlim(xmin,xmax)
-ax.set_ylim(0,(len(years)-1)*offset+1.12)
-ax.set_yticks([])
-ax.set_ylabel("Normalized growth",fontsize=20,labelpad=0)
-ax.set_xlabel("Date",fontsize=20,labelpad=9)
-ax.xaxis.set_major_locator(mdates.MonthLocator(bymonthday=1))
-ax.xaxis.set_major_formatter(mdates.DateFormatter("%m/%d"))
-ax.tick_params(axis="x",bottom=False,labelbottom=True,labelsize=17,pad=7)
-ax.spines["left"].set_visible(False)
-ax.spines["right"].set_visible(False)
-ax.spines["top"].set_visible(False)
-ax.spines["bottom"].set_visible(False)
-legend_elements=[Patch(facecolor=living_color,edgecolor=living_color,alpha=0.28,label="Live trees (SPH–SPL range)"),Line2D([0],[0],color=dead_color,linewidth=2.5,label="Dead trees (SSL)")]
-ax.legend(handles=legend_elements,loc="upper center",bbox_to_anchor=(0.54,1),ncol=2,frameon=False,handlelength=2.4,handletextpad=0.7,columnspacing=2.0,fontsize=16)
-plt.savefig(out_png,dpi=600,bbox_inches="tight")
-plt.close()
-print('✅ Saved figure:', out_png)
+mpl.use("Agg")
+import matplotlib.pyplot as plt
+from matplotlib.ticker import FuncFormatter
+
+BASE = Path("D:/data")
+TARGET = Path("D:/results/Fig. 4.png")
+VARS = ["SPEI1", "SPEI6", "SPEI12", "swvl1", "swvl3", "stl1", "stl3"]
+PROXIES = ["RWI", "LWBI"]
+SERIES = ["HDY1", "HDY2", "HDY_BLW1", "HDY_BLW2"]
+STAR_ALPHA = 0.05  # Shared by all six panels, using unrounded P values.
+MONTHS = (5, 6, 7, 8)
+YEARS = np.arange(1970, 2023)
+MONTHLY = [f"{v}_month_{m}" for v in VARS for m in range(1, 13)]
+SEASON = [f"{v}_month_{m}" for v in VARS for m in MONTHS]
+
+
+def read_changes():
+    climate = pd.read_csv(BASE / "06 Climate/1.5climate.csv", index_col="year")
+    frame = climate[MONTHLY].reindex(YEARS).copy()
+    for name in SERIES:
+        chron = pd.read_csv(BASE / "05 Detrending" / (name + ".csv"), index_col="year")
+        frame[name] = chron["Spline"].reindex(YEARS)
+    if not np.isfinite(frame.to_numpy()).all():
+        raise ValueError("Incomplete coverage of the paired analysis years.")
+    return frame.diff().iloc[1:].rename_axis("year")
+
+
+def monthly_correlations(data):
+    r = np.empty((4, len(VARS), 12))
+    p = np.empty_like(r)
+    for k, name in enumerate(SERIES):
+        for i, v in enumerate(VARS):
+            for m in range(1, 13):
+                r[k, i, m-1], p[k, i, m-1] = pearsonr(
+                    data[name], data[f"{v}_month_{m}"])
+    return r, p
+
+
+def mixed_effects(data):
+    # The response is a group chronology, with both groups observed each year.
+    # Standardize each group separately. A random year intercept pairs groups.
+    r_source = r"""
+suppressPackageStartupMessages(library(lme4))
+d <- read.csv("changes.csv")
+out <- list()
+for (proxy in c("RWI","LWBI")) {
+  id <- if(proxy=="RWI") c("HDY1","HDY2") else c("HDY_BLW1","HDY_BLW2")
+  n <- nrow(d)
+  paired <- data.frame(y=c(scale(d[[id[1]]]),scale(d[[id[2]]])),
+                       dead=rep(0:1,each=n),year=factor(rep(d$year,2)))
+  for (v in c("SPEI1","SPEI6","SPEI12","swvl1","swvl3","stl1","stl3")) {
+    for (m in 5:8) {
+      paired$x <- rep(as.numeric(scale(d[[paste0(v,"_month_",m)]])),2)
+      fit <- lmer(y ~ dead*x + (1|year), data=paired, REML=TRUE)
+      if(fit@optinfo$conv$opt!=0 || isSingular(fit) ||
+         length(fit@optinfo$conv$lme4$messages)>0) stop("Check model ",proxy," ",v," ",m)
+      out[[length(out)+1]] <- data.frame(proxy=proxy,variable=v,month=m,
+                                       interaction=unname(fixef(fit)["dead:x"]))
+    }
+  }
+}
+write.csv(do.call(rbind,out),"fits.csv",row.names=FALSE)
+"""
+    rscript = Path("C:/Program Files/R/R-4.4.1/bin/Rscript.exe")
+    if not rscript.is_file():
+        rscript = shutil.which("Rscript")
+        if not rscript:
+            raise RuntimeError("Rscript with lme4 is required.")
+    with tempfile.TemporaryDirectory() as tmp:
+        data.to_csv(Path(tmp)/"changes.csv")
+        model = Path(tmp)/"fit.R"
+        model.write_text(r_source, encoding="ascii")
+        subprocess.run([str(rscript), "--vanilla", str(model)], cwd=tmp,
+                       env=dict(os.environ, LC_ALL="C"), check=True)
+        fit = pd.read_csv(Path(tmp)/"fits.csv")
+    order = pd.MultiIndex.from_product([PROXIES, VARS, MONTHS])
+    values = fit.set_index(["proxy","variable","month"])["interaction"].reindex(order)
+    if values.isna().any():
+        raise ValueError("One or more monthly interactions is missing.")
+    return values.to_numpy().reshape(2, len(VARS), len(MONTHS))
+
+
+def paired_bootstrap(data, estimate, draws=100000, length=4, seed=40284):
+    """Re-estimate standardized interactions by the identical paired correlation
+    formula. Draw four-year blocks of first differences simultaneously across
+    groups, months and variables, so differences never cross resampled seams.
+    """
+    rng = np.random.default_rng(seed)
+    n = len(data)
+    k = (n + length - 1) // length
+    x, y = data[SEASON].to_numpy(), data[SERIES].to_numpy()
+    a, b = x.shape[1], y.shape[1]
+    moments = np.column_stack([x, y, x*x, y*y, (x[:,:,None]*y[:,None,:]).reshape(n,-1)])
+    samples = np.empty((draws, 2, len(VARS)))
+    for start in range(0, draws, 2000):
+        size = min(2000, draws-start)
+        offsets = rng.integers(n, size=(size,k,1))
+        ids = ((offsets + np.arange(length)) % n).reshape(size,-1)[:, :n]
+        ids += n*np.arange(size)[:,None]
+        weights = np.bincount(ids.ravel(), minlength=n*size).reshape(size,n)/n
+        xm, ym, xx, yy, xy = np.split(weights@moments, [a,a+b,2*a+b,2*(a+b)], axis=1)
+        corr = (xy.reshape(size,a,b) - xm[:,:,None]*ym[:,None,:]) / np.sqrt(
+            (xx-xm*xm)[:,:,None]*(yy-ym*ym)[:,None,:])
+        delta = corr[:,:,1::2] - corr[:,:,0::2]
+        samples[start:start+size] = delta.reshape(size,len(VARS),len(MONTHS),2).mean(2).transpose(0,2,1)
+    low, high = np.quantile(samples, [.025, .975], axis=0)
+    # Two-sided centred bootstrap P, with one BH family of 2 x 7 contrasts.
+    count = (np.abs(samples-estimate) >= np.abs(estimate)).sum(0)
+    raw_p = (count+1)/(draws+1)
+    q = false_discovery_control(raw_p.ravel(), method="bh").reshape(estimate.shape)
+    return low, high, raw_p, q
+
+
+def number(x):
+    return f"{x:.2f}".replace("-", "−")
+
+
+def render(r, p, estimate, low, high, raw_p, path, dpi=600):
+    mpl.rcParams.update({"font.family":"Times New Roman", "mathtext.fontset":"stix",
+                         "xtick.labelsize":23, "ytick.labelsize":23,
+                         "font.size":16, "axes.linewidth":1.0, "xtick.direction":"out",
+                         "ytick.direction":"out", "xtick.major.size":4.5,
+                         "ytick.major.size":4.5, "axes.unicode_minus":True})
+    fig = plt.figure(figsize=(16.8, 14.15), facecolor="white")
+    grid = fig.add_gridspec(3,2, left=.128, right=.916, bottom=.112, top=.953,
+                            hspace=.395,wspace=.375,height_ratios=[1,1,1.03])
+    axes = grid.subplots()
+    # Only reorder the display. Computation always uses live/dead pairs by proxy.
+    order = [0, 2, 1, 3]
+    r, p = r[order], p[order]
+    mean_r = r[:,:,np.array(MONTHS)-1].mean(axis=2)
+    np.testing.assert_allclose(mean_r[2:]-mean_r[:2], estimate, atol=1e-8)
+    titles = ("RWI (Live trees)", "LWBI (Live trees)",
+              "RWI (Dead trees)", "LWBI (Dead trees)")
+    ink = "#1a3140"
+    for i, ax in enumerate(axes.ravel()):
+        ax.text(-.18, 1.035, "ABCDEF"[i], size=25, weight="bold", transform=ax.transAxes,
+                ha="left", va="bottom")
+        if i < 4:
+            im = ax.imshow(r[i], cmap="RdBu_r", aspect="auto", origin="upper", vmin=-1, vmax=1)
+            ax.set_title(titles[i], fontsize=20, pad=12)
+            ax.set_xticks(np.arange(12),range(1,13))
+            ax.set_yticks(np.arange(7),[f"{v} ({number(avg)})" for v,avg in zip(VARS,mean_r[i])])
+            ax.tick_params(pad=4)
+            for row,col in np.argwhere(p[i] < STAR_ALPHA):
+                ax.text(col,row+0.09,"*",ha="center",va="center",fontsize=18,weight="bold",
+                        color="black")
+            if i % 2 == 0:
+                ax.set_ylabel("Climate variable", fontsize=18, labelpad=7)
+            if i >= 2:
+                ax.set_xlabel("Month", fontsize=17, labelpad=3)
+        else:
+            j = i-4
+            ax.set_title(f"{PROXIES[j]} (May–August)",fontsize=20,pad=12)
+            ax.set_xlim(-.30,.30)
+            ax.set_ylim(6.5,-.5)
+            ax.set_xticks(np.arange(-.2,.21,.1))
+            ax.xaxis.set_major_formatter(FuncFormatter(lambda v,pos: "0" if abs(v)<1e-7
+                                                       else f"{v:.1f}".replace("-","−")))
+            ax.set_yticks(range(7), VARS)
+            ax.set_xlabel(r"Mean $\Delta r$ (dead − live)", fontsize=18,labelpad=5)
+            if j==0:
+                ax.set_ylabel("Climate variable", fontsize=18,labelpad=7)
+            for row in (0,2,4,6):
+                ax.axhspan(row-.5,row+.5,facecolor="#f1f4f6",lw=0,zorder=0)
+            ax.axvline(0,color="#606975",lw=1.35,ls=(0,(4,3)),zorder=1)
+            for row,(pt,lo,hi) in enumerate(zip(estimate[j],low[j],high[j])):
+                if raw_p[j,row] < STAR_ALPHA:
+                    side = 1 if pt >= 0 else -1
+                    ax.annotate("*", xy=(hi if side > 0 else lo, row),
+                                xytext=(side*5, -2.7), textcoords="offset points",
+                                ha="left" if side > 0 else "right", va="center",
+                                fontsize=18, weight="bold", color="black", zorder=4)
+                ax.errorbar(pt,row,xerr=[[pt-lo],[hi-pt]],fmt="o",ms=8.5,
+                            color=ink,elinewidth=2,capsize=4,capthick=1.55,zorder=3)
+    fig.align_ylabels(axes[:,0])
+    cax=fig.add_axes([.94,axes[1,1].get_position().y0,.013,
+                      axes[0,1].get_position().y1-axes[1,1].get_position().y0])
+    bar=fig.colorbar(im,cax=cax,ticks=np.linspace(-1,1,9))
+    bar.ax.tick_params(labelsize=14)
+    bar.set_label(r"First-difference correlation ($r$)",fontsize=18,labelpad=9)
+    fig.savefig(path,facecolor="white",dpi=dpi,bbox_inches="tight",pad_inches=.16)
+    plt.close(fig)
+
+
+def main(path=TARGET, dpi=600):
+    data = read_changes()
+    r, p = monthly_correlations(data)
+    interactions = mixed_effects(data)
+    expected = (r[1::2]-r[0::2])[:,:,np.array(MONTHS)-1]
+    np.testing.assert_allclose(interactions,expected,atol=1e-8)
+    estimate = interactions.mean(axis=2)
+    low,high,raw_p,q = paired_bootstrap(data,estimate)
+    for j, proxy in enumerate(PROXIES):
+        for k, var in enumerate(VARS):
+            print(f"{proxy} {var}: P = {raw_p[j,k]:.5f}, BH q = {q[j,k]:.5f}")
+    path = Path(path)
+    path.parent.mkdir(parents=True,exist_ok=True)
+    render(r,p,estimate,low,high,raw_p,path,dpi)
+    print("Saved",path)
+    return estimate,low,high,q
+
+
+if __name__ == "__main__":
+    main()

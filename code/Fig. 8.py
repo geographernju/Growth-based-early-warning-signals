@@ -1,112 +1,156 @@
-import os
+"""Figure 8, three-group comparison (2019-2023).
+
+A. For each group and year rank strictly positive deviations from the annual
+median growth index in descending order. Curves show the equal-year mean and
+shading spans the observed annual range. The 20% share uses the same linear
+interpolation as the original analysis.
+B. Within each group and year compute percentile ranks using all matched days.
+A high-growth day has rank > 90%. Bars are proportions among wet days in
+each rain class across years. Lines are nominal 95% Wilson intervals.
+Groups share dates. These intervals are descriptive
+and do not account for temporal dependence or test group differences.
+"""
+from pathlib import Path
 import numpy as np
 import pandas as pd
-import xarray as xr
-import matplotlib.pyplot as plt
 import matplotlib as mpl
-import matplotlib.dates as mdates
-mpl.rcParams["font.family"] = "Times New Roman"
-mpl.rcParams["savefig.dpi"] = 600
-mpl.rcParams["font.size"] = 20
-mpl.rcParams["axes.labelsize"] = 24
-mpl.rcParams["xtick.labelsize"] = 20
-mpl.rcParams["ytick.labelsize"] = 20
-mpl.rcParams["legend.fontsize"] = 20
-mpl.rcParams["axes.linewidth"] = 1.3
-mpl.rcParams["mathtext.fontset"] = "custom"
-mpl.rcParams["mathtext.rm"] = "Times New Roman"
-mpl.rcParams["mathtext.it"] = "Times New Roman:italic"
-nc_file = r"H:\Climatic data\SPEI\SPEI2025month\SPEI_0.5deg.nc"
-metfile = r"D:/data/Processed data/meteorological data/M.csv"
-out_png = r"D:/results/Fig. 8.png"
-os.makedirs(os.path.dirname(out_png), exist_ok=True)
-lat0 = 38.735911
-lon0 = 105.912572
-ds = xr.open_dataset(nc_file)
-spei = ds.sel(latitude=lat0, longitude=lon0, method="nearest")["SPEI1"]
-time_raw = spei["time"].values.astype(str)
-time = pd.to_datetime(time_raw, format="%Y%m", errors="coerce")
-df_spei = pd.DataFrame({"time": time, "SPEI1": spei.values})
-df_spei["year"] = df_spei["time"].dt.year
-df_spei["month"] = df_spei["time"].dt.month
-df_spei = df_spei[df_spei["month"].isin([6, 7, 8])]
-df_spei = df_spei.groupby("year", as_index=False)["SPEI1"].mean()
-df_spei_plot = df_spei.dropna(subset=["year", "SPEI1"]).copy()
-df_spei_plot = df_spei_plot[(df_spei_plot["year"] >= 1980) & (df_spei_plot["year"] <= 2025)].sort_values("year").reset_index(drop=True)
-df_wc = pd.read_csv(metfile)
-df_wc["Date"] = pd.to_datetime(df_wc["Date"], format="%Y/%m/%d", errors="coerce")
-df_wc["Water Content"] = pd.to_numeric(df_wc["Water Content"], errors="coerce")
-df_wc = df_wc.dropna(subset=["Date", "Water Content"]).sort_values("Date")
-df_wc = df_wc[df_wc["Date"] >= "2018-01-01"]
-threshold = 0.065
-periods = []
-years = [2022, 2023, 2024]
-for y in years:
-    start = pd.Timestamp(f"{y-1}-07-01")
-    end = pd.Timestamp(f"{y}-06-30")
-    d = df_wc[(df_wc["Date"] >= start) & (df_wc["Date"] <= end)]
-    days = (d["Water Content"] < threshold).sum()
-    periods.append([f"{y-1}.07–{y}.06", days])
-points = []
-df_2022 = df_wc[df_wc["Date"].dt.year == 2022]
-h1_2022 = df_2022[df_2022["Date"].dt.month <= 6]
-if not h1_2022.empty:
-    idx = h1_2022["Water Content"].idxmin()
-    points.append(df_wc.loc[idx])
-df_2023 = df_wc[df_wc["Date"].dt.year == 2023]
-h1_2023 = df_2023[df_2023["Date"].dt.month <= 6]
-h2_2023 = df_2023[df_2023["Date"].dt.month > 6]
-if not h1_2023.empty:
-    idx = h1_2023["Water Content"].idxmin()
-    points.append(df_wc.loc[idx])
-if not h2_2023.empty:
-    idx = h2_2023["Water Content"].idxmin()
-    points.append(df_wc.loc[idx])
-fig, (ax1, ax2) = plt.subplots(2, 1, figsize=(13, 10.5))
-ax1.plot(df_spei_plot["year"], df_spei_plot["SPEI1"], linewidth=2.4, color="C2", label="SPEI1 (Jun–Aug)")
-ax1.axhline(0, linestyle="--", linewidth=1.4, color="gray")
-ax1.set_xlim(1980, 2025)
-ymin, ymax = ax1.get_ylim()
-yrange = ymax - ymin
-ax1.set_ylim(ymin - 0.12 * yrange, ymax)
-ax1.set_xlabel("Year", fontsize=24, labelpad=8)
-ax1.set_ylabel("SPEI1", fontsize=24, labelpad=8)
-ax1.legend(frameon=False, fontsize=20, loc="lower left", bbox_to_anchor=(0.02, 0.02))
-for year in [2019, 2024]:
-    ax1.axvline(year, color="blue", linestyle="--", linewidth=1.8, zorder=3)
-    ax1.text(year, 0.04, str(year), color="blue", fontsize=20, ha="center", va="bottom", transform=ax1.get_xaxis_transform())
-for year, dx, ha in [(2021, -0.35, "right"), (2023, 0.35, "left")]:
-    row = df_spei_plot[df_spei_plot["year"] == year]
-    if not row.empty:
-        x = row["year"].iloc[0]
-        y = row["SPEI1"].iloc[0]
-        ax1.scatter(x, y, color="red", s=45, zorder=5)
-        ax1.text(x + dx, y + 0.08, f"{y:.2f}", color="red", fontsize=18,
-                 ha=ha, va="bottom")
-ax1.tick_params(axis="both", which="major", width=1.3, length=7, labelsize=20)
-ax1.text(0.02, 0.95, "A", transform=ax1.transAxes, ha="left", va="top", fontsize=28, fontweight="bold")
-ax2.plot(df_wc["Date"], df_wc["Water Content"], lw=2.2, color="blue")
-xmin = df_wc["Date"].min()
-xmax = df_wc["Date"].max()
-ax2.set_xlim(xmin - pd.DateOffset(months=3), xmax + pd.DateOffset(months=3))
-ax2.axhline(threshold, linestyle="--", linewidth=1.5, color="black")
-ax2.set_xlabel("Date", fontsize=24, labelpad=8)
-ax2.set_ylabel("Water content (m³ m⁻³)", fontsize=24, labelpad=8)
-ax2.tick_params(axis="both", which="major", labelsize=20, width=1.3, length=7)
-ax2.xaxis.set_major_locator(mdates.YearLocator(1, month=1, day=1))
-ax2.xaxis.set_major_formatter(mdates.DateFormatter("%Y-%m-%d"))
-ax2.tick_params(axis="x", rotation=45)
-ax2.text(xmin - pd.Timedelta(days=40), threshold, "0.065", va="top", ha="left", fontsize=20)
-for r in points:
-    ax2.scatter(r["Date"], r["Water Content"], color="black", s=70)
-    ax2.text(r["Date"] + pd.Timedelta(days=25), r["Water Content"], f'{r["Water Content"]:.3f}', ha="left", va="center", fontsize=20)
-table = ax2.table(cellText=periods, colLabels=["Period", "Days (WC < 0.065)"], bbox=[0.39, 0.66, 0.43, 0.30], cellLoc="center")
-table.auto_set_font_size(False)
-table.set_fontsize(16)
-for _, cell in table.get_celld().items():
-    cell.set_linewidth(1.0)
-ax2.text(0.02, 0.95, "B", transform=ax2.transAxes, ha="left", va="top", fontsize=28, fontweight="bold")
-plt.tight_layout()
-plt.savefig(out_png, dpi=600, bbox_inches="tight")
-plt.close()
-print('✅ Saved figure:', out_png)
+mpl.use("Agg")
+from matplotlib import pyplot as plt
+from matplotlib.patches import Patch
+
+ROOT = Path("D:/data")
+TARGET = Path("D:/results/Fig. 8.png")
+COLORS = {"SPH":"#2467A1", "SPL":"#007E79", "SSL":"#B44920"}
+INK = "#202C3A"
+EDGES = [0, 2, 5, 10, 20, np.inf]
+LABELS = ["0–2", "2–5", "5–10", "10–20", ">20"]
+GRID = np.linspace(0, 100, 201)
+YEARS = list(range(2019, 2024))
+THRESHOLD = 90
+
+
+def load():
+    rain = pd.read_csv(ROOT/"03 Meteorological data"/"M1.csv", usecols=["Date", "Rain"])
+    rain["Date"] = pd.to_datetime(rain.Date, errors="coerce")
+    # Keep the original Fig. 8 rainfall conversion.
+    rain["Rain"] = pd.to_numeric(rain.Rain, errors="coerce") * 48
+    rain = rain.dropna().loc[lambda d: d.Rain >= 0]
+    groups = {}
+    for group in COLORS:
+        file = ROOT/"08 Growth"/"standardized"/(group+".csv")
+        d = pd.read_csv(file, usecols=["Date","Biweight_chronology"])
+        d["Date"] = pd.to_datetime(d.Date, errors="coerce")
+        d["Growth"] = pd.to_numeric(d.Biweight_chronology, errors="coerce")
+        d = d.dropna().merge(rain, on="Date", how="inner", validate="one_to_one")
+        d = d[d.Date.dt.year.isin(YEARS)].sort_values("Date").reset_index(drop=True)
+        d["Year"] = d.Date.dt.year
+        if sorted(d.Year.unique()) != YEARS:
+            raise ValueError(f"Check available years for {group}")
+        yearly = d.groupby("Year").Growth
+        d["Anomaly"] = (d.Growth - yearly.transform("median")).clip(lower=0)
+        d["High"] = yearly.rank(pct=True, method="average") * 100 > THRESHOLD
+        # Right-closed classes (0,2], (2,5], (5,10], (10,20], (20,inf).
+        d["Class"] = pd.cut(d.Rain, bins=EDGES, labels=False, right=True)
+        groups[group] = d
+    return groups
+
+
+def wilson(k, n):
+    p, z = k/n, 1.96
+    denom = 1 + z*z/n
+    mid = (p + z*z/(2*n)) / denom
+    half = z*np.sqrt(p*(1-p)/n + z*z/(4*n*n)) / denom
+    return 100*p, 100*max(0, mid-half), 100*min(1, mid+half)
+
+
+def compute():
+    summaries, freq = {}, {}
+    reference_dates = None
+    for group, d in load().items():
+        if reference_dates is None:
+            reference_dates = d.Date
+        elif not reference_dates.equals(d.Date):
+            raise ValueError("Dates differ across groups. Review rain-class counts.")
+        annual = []
+        for yr, sub in d.groupby("Year"):
+            v = np.sort(sub.loc[sub.Anomaly > 0, "Anomaly"].values)[::-1]
+            if len(v) < 30 or v.sum() <= 0:
+                raise ValueError(f"Too few positive anomalies in {group} {yr}")
+            share = np.r_[0, v.cumsum()/v.sum()*100]
+            annual.append(np.interp(GRID, np.linspace(0,100,len(share)), share))
+        a = np.vstack(annual)
+        summaries[group] = (a.mean(axis=0), a.min(axis=0), a.max(axis=0))
+        bins = []
+        for i in range(len(LABELS)):
+            part = d.loc[d.Class == i]
+            k, n = int(part.High.sum()), len(part)
+            if n < 5:
+                raise ValueError(f"Insufficient wet days in {group}, {LABELS[i]}")
+            bins.append((k,n,*wilson(k,n)))
+        freq[group] = np.asarray(bins)
+    return summaries, freq
+
+
+def draw(summaries, freq, target=TARGET, dpi=600):
+    mpl.rcParams.update({"font.family":"Times New Roman", "font.size":17,
+                         "axes.labelcolor":INK, "text.color":INK, "xtick.color":INK,
+                         "ytick.color":INK, "xtick.direction":"out", "ytick.direction":"out"})
+    fig, (a,b) = plt.subplots(1,2,figsize=(16.7,7.05))
+    fig.subplots_adjust(left=.077,right=.988,bottom=.20,top=.959,wspace=.236)
+    for tag,ax in zip("AB",(a,b)):
+        ax.set_ylim(0,105)
+        ax.set_yticks(range(0,101,20))
+        ax.spines[["top","right"]].set_visible(False)
+        for side in ("bottom","left"):
+            ax.spines[side].set_color("#526373")
+            ax.spines[side].set_linewidth(1.1)
+        ax.tick_params(axis="both", labelsize=16, length=5, width=1, pad=5)
+        ax.text(.025,.984,tag,transform=ax.transAxes,ha="left",va="top",fontsize=24,weight="bold")
+    a.set_xlim(0,100)
+    a.set_xticks(range(0,101,20))
+    a.plot([0,100],[0,100],color="#96A0AC",lw=1.25,ls=(0,(5,4)),zorder=0)
+    a.axvline(20,color="#8A98A6",lw=1.25,ls=(0,(2,3)),zorder=0)
+    a.set_ylabel("Cumulative share of positive anomalies (%)",fontsize=18,labelpad=7)
+    a.set_xlabel("Top-ranked days with positive anomalies (%)",fontsize=18,labelpad=7)
+    a.text(.775,.418,"Share from top 20%",ha="center",va="center",fontsize=17,weight="bold",transform=a.transAxes)
+    line_alpha = .82
+    for idx,(group,color) in enumerate(COLORS.items()):
+        avg, low, high = summaries[group]
+        a.fill_between(GRID,low,high,color=color,lw=0,alpha=.105,zorder=1)
+        a.plot(GRID,avg,color=color,ls="-",alpha=line_alpha,lw=2.6,zorder=3)
+        share = np.interp(20,GRID,avg)
+        a.scatter(20,share,s=39,edgecolor="white",linewidth=.7,color=color,zorder=5)
+        y=.332-idx*.086
+        a.plot([.595,.675],[y,y],color=color,ls="-",alpha=line_alpha,lw=2.8,transform=a.transAxes)
+        a.text(.70,y,group,va="center",ha="left",fontsize=16,transform=a.transAxes)
+        a.text(.949,y,f"{share:.0f}%",va="center",ha="right",fontsize=17,weight="bold",
+               color=color,transform=a.transAxes)
+    b.set_ylabel("High-growth days (%)",fontsize=18,labelpad=7)
+    b.set_xlabel("Daily precipitation (mm)",fontsize=18,labelpad=7)
+    b.set_xlim(-.53,len(LABELS)-.47)
+    x=np.arange(len(LABELS))
+    b.set_xticks(x,LABELS)
+    b.set_axisbelow(True)
+    b.grid(axis="y",color="#E5E9ED",lw=.8)
+    b.axhline(100-THRESHOLD,ls=(0,(2,3)),lw=1.3,color="#8A98A6",zorder=1)
+    for idx,(group,color) in enumerate(COLORS.items()):
+        k,n,p,lo,hi = freq[group].T
+        pos = x + (idx-1)*.257
+        b.bar(pos,p,width=.231,color=color,alpha=1.0,edgecolor="none",zorder=2)
+        b.errorbar(pos,p,yerr=[p-lo,hi-p],fmt="none",ecolor=INK,elinewidth=1.15,
+                   capsize=3.6,capthick=1.15,zorder=4)
+    b.legend(handles=[Patch(facecolor=c,alpha=1.0,label=g) for g,c in COLORS.items()],
+             loc="upper left",bbox_to_anchor=(.112,.991),frameon=False,ncol=3,fontsize=16,
+             columnspacing=1.05,handlelength=1.25,handletextpad=.4)
+    fig.align_xlabels([a, b])
+    fig.savefig(target,dpi=dpi,bbox_inches="tight",pad_inches=.17,facecolor="white")
+    plt.close(fig)
+
+
+if __name__ == "__main__":
+    summaries, freq = compute()
+    for group in COLORS:
+        print(group, "top 20% share", round(float(np.interp(20,GRID,summaries[group][0])),3),
+              "high / wet days", [(int(k),int(n)) for k,n in freq[group][:,:2]])
+    draw(summaries, freq)
+    print("Saved",TARGET)
