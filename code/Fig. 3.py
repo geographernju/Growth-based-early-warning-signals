@@ -4,7 +4,7 @@ import matplotlib as mpl
 mpl.use('Agg')
 import matplotlib.pyplot as plt
 from matplotlib.lines import Line2D
-from scipy.stats import pearsonr, rankdata, ttest_ind
+from scipy.stats import pearsonr, rankdata
 from matplotlib.gridspec import GridSpec
 mpl.rcParams["mathtext.fontset"]="stix"
 mpl.rcParams["font.family"]="Times New Roman"
@@ -16,7 +16,7 @@ mpl.rcParams["ytick.labelsize"]=23
 mpl.rcParams["legend.fontsize"]=21
 trw_dir = "D:/data/04 Tree rings"
 # Fig. 3 F and G. Rebuild the same core-level indices as the Spline chronologies.
-# Run this file with Python on the data workstation. Rscript 4.4.1 has dplR 1.7.8. Welch tests use SciPy >= 1.11.
+# Run this file with Python on the data workstation. Rscript 4.4.1 has dplR 1.7.8 and nlme 3.1-164.
 from pathlib import Path
 import subprocess
 import tempfile
@@ -91,7 +91,7 @@ rscript = Path(r"C:/Program Files/R/R-4.4.1/bin/Rscript.exe")
 if not rscript.is_file():
     rscript=shutil.which("Rscript")
     if not rscript:
-        raise RuntimeError("Rscript and dplR are required.")
+        raise RuntimeError("Rscript with dplR and nlme is required.")
 with tempfile.TemporaryDirectory() as temp:
     path=Path(temp)/"stats.R"
     path.write_text(rcode,encoding="utf-8")
@@ -153,64 +153,51 @@ def pettitt_test(annual_difference):
 
 
 
-def welch_trw_tests(raw_mm, common_years, split):
-    """Console only. Each tree contributes at most one observation per test."""
-    years = np.asarray(common_years, dtype=int)
-    # Average any paired A/B cores within each tree-year before averaging over years.
-    def tree_series(tag):
-        x = raw_mm[tag].loc[years].T
-        tree = x.index.str.replace(r"[AB]$", "", regex=True)
-        return x.groupby(tree).mean().T
-
-    live, dead = tree_series("HDY1"), tree_series("HDY2")
-    if not live.columns.intersection(dead.columns).empty:
-        raise ValueError("A tree ID occurs in both groups.")
-    before, after = years < split, years > split
-    if not before.any() or not after.any():
-        raise ValueError("The selected split does not leave two non-empty periods.")
-    print("Two-sided Welch t tests of TRW (live minus dead, mm; tree as sampling unit)")
-    print("Period means weight trees equally; Fig. 3A averages annual core means.")
-    # As in the table, omit the boundary year from both period means.
-    # The period tests condition on the data-selected split.
-    for mask in (before, after):
-        a = live.loc[mask].mean().dropna()
-        b = dead.loc[mask].mean().dropna()
-        if min(len(a), len(b)) < 2:
-            raise ValueError("Too few trees for the period comparison.")
-        test = ttest_ind(a, b, equal_var=False)
-        ci = test.confidence_interval()
-        print(f"{years[mask][0]}-{years[mask][-1]}: Live={a.mean():.3f} (n={len(a)}), "
-              f"Dead={b.mean():.3f} (n={len(b)}), difference={a.mean()-b.mean():.3f} mm, "
-              f"95% CI [{ci.low:.3f}, {ci.high:.3f}], "
-              f"t({test.df:.2f})={test.statistic:.4f}, P={test.pvalue:.8g}")
-
-    # Scan ALL common years, including the split year. Holm controls family-wise
-    # error across annual comparisons, even when years are dependent.
-    valid = (live.count(axis=1).to_numpy() >= 2) & (dead.count(axis=1).to_numpy() >= 2)
-    if not valid.any():
-        raise ValueError("Insufficient trees for any annual Welch comparison.")
-    p = ttest_ind(live.loc[valid].to_numpy(), dead.loc[valid].to_numpy(),
-                  axis=1, equal_var=False, nan_policy="omit").pvalue
-    if not np.isfinite(p).all():
-        raise ValueError("Undefined annual Welch P value. Check tree-level variances.")
-    order = np.argsort(p)
-    adjusted = np.full(len(years), np.nan)
-    adjusted[np.flatnonzero(valid)[order]] = np.minimum(
-        1.0, np.maximum.accumulate(p[order] * np.arange(len(p), 0, -1)))
-    gap = (live.mean(axis=1) - dead.mean(axis=1)).to_numpy()
-    lower = gap > 0
-    significant = lower & (adjusted < 0.05)
-    print(f"Annual Welch tests: Holm correction across {len(p)} years "
-          f"({years[valid][0]}-{years[valid][-1]}), alpha=0.05.")
-    if significant.any():
-        i = np.flatnonzero(significant)[0]
-        print(f"First year with significantly lower mean TRW in dead trees: {years[i]} "
-              f"(live - dead = {gap[i]:.3f} mm, Holm P={adjusted[i]:.8g}).")
-    else:
-        print("No year with significantly lower mean TRW in dead trees after Holm correction.")
-    print(f"After {split}: dead mean lower in {lower[after].sum()}/{after.sum()} years, "
-          f"significantly lower in {significant[after].sum()}/{valid[after].sum()} tested years.")
-    print("First detection is not an exact biological onset date.")
+def post_break_contrast(raw_mm, common_years, split):
+    """Test dead minus live TRW in the shared years strictly after the Pettitt split."""
+    years = common_years[common_years > split]
+    if len(years) < 2:
+        raise ValueError("Too few post-break years for the repeated-measures model.")
+    rows = []
+    for tag, status in (("HDY1", "Live"), ("HDY2", "Dead")):
+        # The final A/B identifies cores. One observation per tree and calendar year.
+        cores = raw_mm[tag].loc[years].T
+        trees = cores.groupby(cores.index.str.replace(r"[AB]$", "", regex=True)).mean()
+        obs = trees.rename_axis(index="tree", columns="year").stack().rename("mm").reset_index()
+        rows.append(obs.assign(status=status))
+    data = pd.concat(rows, ignore_index=True).sort_values(["tree", "year"])
+    if data.duplicated(["tree", "year"]).any() or data.groupby("tree").status.nunique().max() != 1:
+        raise ValueError("Check the mapping of core IDs to trees and groups.")
+    model_code = r"""
+args <- commandArgs(trailingOnly=TRUE)
+d <- read.csv(args[1])
+d$status <- factor(d$status, levels=c("Live","Dead"))
+d$tree <- factor(d$tree)
+fit <- nlme::lme(mm ~ status + factor(year), data=d, random=~1|tree,
+                 correlation=nlme::corAR1(form=~year|tree), method="REML",
+                 na.action=na.fail)
+b <- summary(fit)$tTable["statusDead",]
+ci <- b[1] + c(-1,1)*qt(.975,b[3])*b[2]
+cat(sprintf("Post-break TRW LMM, %d-%d: %d live and %d dead trees, %d tree-years\n",
+    min(d$year), max(d$year), length(unique(d$tree[d$status=="Live"])),
+    length(unique(d$tree[d$status=="Dead"])), nrow(d)))
+cat(sprintf("Dead - live = %.6f mm, 95%% CI [%.6f, %.6f] mm, t(%d) = %.4f, two-sided P = %.8g\n",
+    b[1],ci[1],ci[2],b[3],b[4],b[5]))
+# The interval and nominal P above treat the selected split as fixed.
+# Conservative sensitivity check for selection among all n-1 candidate splits.
+m <- as.integer(args[2])
+cat(sprintf("Bonferroni sensitivity across %d possible splits: P = %.8g\n",
+    m, min(1, m*b[5])))
+"""
+    with tempfile.TemporaryDirectory() as tmp:
+        script = Path(tmp) / "contrast.R"
+        csv = Path(tmp) / "tree_year.csv"
+        script.write_text(model_code, encoding="utf-8")
+        data.to_csv(csv, index=False)
+        result = subprocess.run([str(rscript), "--vanilla", str(script), str(csv),
+                                 str(len(common_years)-1)], check=True, stdout=subprocess.PIPE,
+                                text=True)
+        print(result.stdout, end="")
 
 
 def read_rwl(path):
@@ -335,7 +322,7 @@ live_after=compare_df.loc[after_mask,"live"].mean()
 dead_after=compare_df.loc[after_mask,"dead"].mean()
 print(f"Before {break_year}: Live={live_before:.2f} mm, Dead={dead_before:.2f} mm, Dead/Live={dead_before/live_before*100:.1f}%")
 print(f"After {break_year}: Live={live_after:.2f} mm, Dead={dead_after:.2f} mm, Dead/Live={dead_after/live_after*100:.1f}%")
-welch_trw_tests(raw_mm, compare_df.index, break_year)
+post_break_contrast(raw_mm, compare_df.index, break_year)
 rw_live_df=pd.read_csv(rw_live_file)[["year",method]].copy()
 rw_dead_df=pd.read_csv(rw_dead_file)[["year",method]].copy()
 bi_live_df=pd.read_csv(bi_live_file)[["year",method]].copy()

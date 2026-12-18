@@ -62,7 +62,9 @@ Folder numbers refer to the [data directory](../data/). Each figure number links
 
 **Figure 3A.** Raw TRW is expressed in millimetres. The Pettitt test identifies a change point in the annual difference between mean TRW of live and dead trees (live minus dead). The estimated boundary year is 1968. The table averages annual core means over 1937–1967 and 1969–2022, excluding the boundary year.
 
-The script reports two-sided Welch’s *t* tests by period and by year. It first averages cores from the same tree within each year. Each tree then contributes one mean to each period in which it has observations. This weighting can produce slightly different means from the table in Figure 3A. The annual tests use Holm correction. The first statistically detectable difference does not establish the exact biological onset of decline.
+The script fits a linear mixed-effects model to raw TRW in the shared years after the Pettitt change point (1969–2022). It averages cores within each tree and year. Survival status and calendar year are fixed effects, with year treated as a categorical variable. A random intercept for each tree accounts for repeated observations, and an AR(1) structure models residual autocorrelation within trees.
+
+The console reports the estimated difference in TRW (dead minus live, in mm), its 95% confidence interval, and a two-sided P value conditional on the selected year. A Bonferroni sensitivity check accounts for the 85 candidate splits. The model tests the average difference over the selected period and does not identify the first year of significant divergence.
 
 **Figures 3B–G.** The ring-width index (RWI) and LWBI chronologies use a 30-year spline. Panels D–G use centred 21-year windows to show variability, mean interseries correlation (Rbar), and the expressed population signal (EPS). Dead/Live is the mean of the within-window ratios of standard deviations.
 
@@ -90,7 +92,7 @@ The study workstation uses Windows, Python 3.12.6, R 4.4.1, and Times New Roman.
 |---|---|
 | Numerical analysis and plotting | NumPy 2.1.2, pandas 2.2.3, SciPy 1.14.1, Matplotlib 3.9.2 |
 | Maps and NetCDF files | xarray 2025.11.0, netCDF4 1.7.3, GeoPandas 1.0.1, Cartopy 0.24.1, Shapely |
-| Tree-ring analysis and climate models | dplR 1.7.8 for Figure 3 and lme4 1.1.37 for Figure 4 |
+| Tree-ring analysis and climate models | dplR 1.7.8 and nlme 3.1-164 for Figure 3 and lme4 1.1.37 for Figure 4 |
 | TWD processing | treenetproc 0.1.4 and dplyr 1.1.4 |
 | Figure 1 layout | Adobe Photoshop |
 
