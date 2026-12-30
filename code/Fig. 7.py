@@ -76,11 +76,11 @@ def stack(values, scale, gap=.183):
 
 
 def draw(results, target=TARGET, dpi=600):
-    mpl.rcParams.update({"font.family":"Times New Roman","font.size":16,
+    mpl.rcParams.update({"font.family":"Times New Roman","font.size":20.0,
                          "axes.unicode_minus":True, "xtick.direction":"out",
                          "text.color":INK, "xtick.color":INK, "ytick.color":INK})
     fig, axes = plt.subplots(1, 2, figsize=(17.2, 9.15), sharey=True)
-    fig.subplots_adjust(left=.111, right=.935, bottom=.098, top=.882, wspace=.435)
+    fig.subplots_adjust(left=.111, right=.935, bottom=.098, top=.864, wspace=.435)
     # Centre the divider between the left median column and the right group labels.
     left, right = (ax.get_position() for ax in axes)
     divider = (left.x1 + .138 * left.width + right.x0 - .098 * right.width) / 2
@@ -91,7 +91,7 @@ def draw(results, target=TARGET, dpi=600):
         Line2D([], [], color=INK, ls="", marker="D", ms=9, label="Group median"),
     ]
     fig.legend(handles=handles, loc="upper center", bbox_to_anchor=(.5, 1.009),
-               ncol=2, handletextpad=.25, columnspacing=1.85, fontsize=17, frameon=False)
+               ncol=2, handletextpad=.25, columnspacing=1.85, fontsize=21.0, frameon=False)
     for j, metric in enumerate(FILES):
         ax = axes[j]
         lo, hi, step = (-100, 110, 50) if j == 0 else (-100, 400, 100)
@@ -100,9 +100,9 @@ def draw(results, target=TARGET, dpi=600):
         ax.set_xticks(np.arange(lo, hi+1, step))
         ax.set_yticks([])
         ax.set_title(("A    Cumulative growth index", "B    Cumulative TWD")[j],
-                     fontsize=20, fontweight="bold", pad=12)
-        ax.set_xlabel("Change from 2019–2020 mean (%)", fontsize=17, labelpad=6)
-        ax.tick_params(axis="x", labelsize=15, pad=4, length=5)
+                     fontsize=25.0, fontweight="bold", pad=12)
+        ax.set_xlabel("Change from 2019–2020 mean (%)", fontsize=21.0, labelpad=6)
+        ax.tick_params(axis="x", labelsize=18.5, pad=4, length=5)
         ax.spines[["top", "left", "right"]].set_visible(False)
         ax.spines["bottom"].set_color("#6C7C88")
         for tick in ax.get_xticks():
@@ -111,15 +111,15 @@ def draw(results, target=TARGET, dpi=600):
             else:
                 ax.axvline(tick, color="#DDE3E8", lw=.8, zorder=0)
         trans = ax.get_yaxis_transform()
-        ax.text(1.136, 1.022, "Median", transform=ax.transAxes, ha="right", va="bottom",
-                fontsize=15, color=INK)
+        ax.text(1.18, 1.022, "Median", transform=ax.transAxes, ha="right", va="bottom",
+                fontsize=18.5, color=INK)
         for i, yr in enumerate(YEARS):
             centre = 1 + 3.25*i
             if j == 0:
-                ax.text(-.135, centre, str(yr), transform=trans, va="center",
-                        fontsize=18, fontweight="bold", ha="right")
+                ax.text(-.164, centre, str(yr), transform=trans, va="center",
+                        fontsize=22.5, fontweight="bold", ha="right")
             if i:
-                ax.plot([-.233 if j == 0 else -.098, 1.138], [centre-1.625]*2,
+                ax.plot([-.233 if j == 0 else -.098, 1.182], [centre-1.625]*2,
                         transform=trans, clip_on=False, lw=.85, color="#C2CCD3", zorder=0)
             for row, (group, color) in enumerate(GROUPS.items()):
                 y = centre + row - 1
@@ -128,14 +128,14 @@ def draw(results, target=TARGET, dpi=600):
                 if vals.min() <= lo or vals.max() >= hi:
                     raise ValueError(f"Review x limits for {metric} {yr} {group}")
                 ax.text(-.018, y, group, transform=trans, ha="right", va="center",
-                        fontsize=16, color=color, fontweight="bold")
+                        fontsize=20.0, color=color, fontweight="bold")
                 jitter = stack(vals, (hi-lo)*.024)
                 ax.scatter(vals, y+jitter, s=64, color=color, alpha=.6,
                            edgecolors="white", linewidths=.7, zorder=3)
                 ax.scatter(median, y, s=105, color=color, marker="D",
                            edgecolors="white", linewidths=1.25, zorder=4)
                 pct = f"{median:+.0f}%".replace("-", "−")
-                ax.text(1.136, y, pct, color=color, fontsize=16.5, fontweight="bold",
+                ax.text(1.18, y, pct, color=color, fontsize=20.5, fontweight="bold",
                         transform=trans, ha="right", va="center")
     target = Path(target)
     target.parent.mkdir(exist_ok=True, parents=True)

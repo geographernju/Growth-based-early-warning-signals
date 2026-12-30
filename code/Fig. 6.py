@@ -111,17 +111,17 @@ def calendar(md):
 
 def draw(curves, counts, target=TARGET, dpi=600):
     markers = find_markers(curves)
-    mpl.rcParams.update({"font.family":"Times New Roman", "font.size":16,
+    mpl.rcParams.update({"font.family":"Times New Roman", "font.size":20.0,
                          "xtick.direction":"out", "ytick.direction":"out",
                          "axes.unicode_minus":True, "text.color":INK, "axes.labelcolor":INK})
     fig, axes = plt.subplots(len(DATES), 1, figsize=(14.0, 11.5), sharex=True, sharey=True)
-    fig.subplots_adjust(left=.091, right=.939, bottom=.074, top=.938, hspace=.161)
+    fig.subplots_adjust(left=.091, right=.939, bottom=.074, top=.926, hspace=.161)
     shade = "#EFF3F7"
     handles = [Line2D([], [], color=color, lw=2.8, label=f"{g} (n = {counts[g]})")
                for g, color in COLORS.items()]
     handles.append(Patch(facecolor=shade, edgecolor="#C5D0DB", label="Reference window (14 Jun–21 Aug)"))
     fig.legend(handles=handles, ncol=4, frameon=False, loc="upper center",
-               bbox_to_anchor=(.515, .997), handletextpad=.55, columnspacing=1.65, fontsize=16)
+               bbox_to_anchor=(.515, .997), handletextpad=.55, columnspacing=1.1, fontsize=20.0)
     for i, (y, ax) in enumerate(zip(DATES, axes)):
         ax.set_ylim(-115, 360)
         ax.set_yticks([-100, 0, 100, 200, 300])
@@ -132,18 +132,18 @@ def draw(curves, counts, target=TARGET, dpi=600):
         ax.xaxis.set_major_locator(mdates.MonthLocator(bymonthday=1))
         ax.xaxis.set_major_formatter(mdates.DateFormatter("%m/%d"))
         ax.grid(axis="x", color="#D7DFE6", linewidth=.75)
-        ax.tick_params(axis="both", colors=INK, labelsize=14.2, pad=5, length=4)
+        ax.tick_params(axis="both", colors=INK, labelsize=17.5, pad=5, length=4)
         ax.tick_params(axis="x", labelbottom=i==len(DATES)-1, pad=4)
         ax.spines[["top","right"]].set_visible(False)
         for side in ("left","bottom"):
             ax.spines[side].set_color("#70818D")
             ax.spines[side].set_linewidth(.9)
-        ax.text(.013,.94,"ABCDE"[i], transform=ax.transAxes, fontsize=19, weight="bold", va="top")
-        ax.text(1.011,.50,str(y), transform=ax.transAxes, fontsize=18, weight="bold", va="center", ha="left")
+        ax.text(.013,.94,"ABCDE"[i], transform=ax.transAxes, fontsize=23.5, weight="bold", va="top")
+        ax.text(1.011,.50,str(y), transform=ax.transAxes, fontsize=22.5, weight="bold", va="center", ha="left")
         if y in markers:
             event = markers[y].replace(year=2000)
             ax.axvline(event, ymin=0, ymax=.75, lw=1.3, color="#414B56", ls=(0,(4,3)), zorder=2)
-            ax.text(event,.78,event.strftime("%m/%d"), bbox=dict(facecolor="white", edgecolor="none", pad=0.7), va="bottom", ha="center", fontsize=14,
+            ax.text(event,.78,event.strftime("%m/%d"), bbox=dict(facecolor="white", edgecolor="none", pad=0.7), va="bottom", ha="center", fontsize=17.5,
                     transform=ax.get_xaxis_transform())
         for g, color in COLORS.items():
             series = curves[y, g]
@@ -152,8 +152,8 @@ def draw(curves, counts, target=TARGET, dpi=600):
                 raise ValueError(f"Review axis limits for {y}, {g}")
             ax.plot(x, series.to_numpy(), color=color, lw=2.15, alpha=.95, solid_capstyle="round", zorder=3)
     # Anchor the shared title to the central axis so the gap follows the tick labels.
-    axes[len(axes)//2].set_ylabel("TWD change from 2019–2020 mean (%)", fontsize=20, labelpad=8)
-    axes[-1].set_xlabel("Date", labelpad=5, fontsize=17)
+    axes[len(axes)//2].set_ylabel("TWD change from 2019–2020 mean (%)", fontsize=25.0, labelpad=8)
+    axes[-1].set_xlabel("Date", labelpad=5, fontsize=21.0)
     target = Path(target)
     target.parent.mkdir(parents=True, exist_ok=True)
     fig.savefig(target, dpi=dpi, bbox_inches="tight", pad_inches=.15, facecolor="white")

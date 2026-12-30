@@ -28,7 +28,7 @@ out_file=r"D:/results/Fig. 0.png"
 center_lat,center_lon=38.735911,105.912572
 lat_buffer,lon_buffer=10*2/3,10
 main_left,main_bottom,main_width,main_height=0.10,0.10,0.78,0.82
-inset_height=0.28
+inset_height=0.265
 inset_extent=[65,145,5,60]
 
 contour_color="#1f78b4"
@@ -112,13 +112,13 @@ def geom_to_lines(geom):
         for g in geom.geoms:
             lines.extend(geom_to_lines(g))
     return lines
-def draw_capitals(ax,extent,fontsize=8,marker_size=70):
+def draw_capitals(ax,extent,fontsize=10.0,marker_size=70):
     xmin,xmax,ymin,ymax=extent
     for name,lon,lat in capital_cities:
         if xmin<=lon<=xmax and ymin<=lat<=ymax:
             ax.scatter(lon,lat,s=marker_size,facecolors="white",edgecolors="black",marker="o",linewidths=1.05,transform=ccrs.PlateCarree(),zorder=61)
             ax.scatter(lon,lat,s=marker_size*0.28,facecolors="white",edgecolors="black",marker="o",linewidths=0.80,transform=ccrs.PlateCarree(),zorder=62)
-            ax.annotate(name,xy=(lon,lat),xycoords=ccrs.PlateCarree()._as_mpl_transform(ax),xytext=(0,-7),textcoords="offset points",fontsize=fontsize,color="black",ha="center",va="top",zorder=63,bbox=dict(facecolor="white",edgecolor="none",pad=0.05,alpha=0.75))
+            ax.annotate(name,xy=(lon,lat),xycoords=ccrs.PlateCarree()._as_mpl_transform(ax),xytext=(-6 if name=="Taiyuan" else 0,-7),textcoords="offset points",fontsize=fontsize,color="black",ha="center",va="top",zorder=63,bbox=dict(facecolor="white",edgecolor="none",pad=0.05,alpha=0.75))
 lat_min,lat_max=center_lat-lat_buffer,center_lat+lat_buffer
 lon_min,lon_max=center_lon-lon_buffer,center_lon+lon_buffer
 lu_ds=xr.open_dataset(lu_file)
@@ -166,8 +166,8 @@ for level in [200,400,600]:
     if segments:
         seg=max(segments,key=lambda a:np.sum(np.hypot(np.diff(a[:,0]),np.diff(a[:,1]))))
         xlab,ylab,ang=label_on_line(seg,lon_min,lon_max,lat_min,lat_max)
-        ax.text(xlab,ylab,f"{level} mm",fontsize=12,ha="center",va="center",rotation=ang,rotation_mode="anchor",color=contour_color,transform=ccrs.PlateCarree(),bbox=dict(facecolor="white",edgecolor="none",pad=0.10,alpha=1.0),zorder=5,clip_on=True)
-draw_capitals(ax,[lon_min,lon_max,lat_min,lat_max],fontsize=8,marker_size=70)
+        ax.text(xlab,ylab,f"{level} mm",fontsize=14.5,ha="center",va="center",rotation=ang,rotation_mode="anchor",color=contour_color,transform=ccrs.PlateCarree(),bbox=dict(facecolor="white",edgecolor="none",pad=0.10,alpha=1.0),zorder=5,clip_on=True)
+draw_capitals(ax,[lon_min,lon_max,lat_min,lat_max],fontsize=10.0,marker_size=70)
 ax.scatter(center_lon,center_lat,s=85,facecolors="none",edgecolors="red",marker="o",linewidths=1.3,transform=ccrs.PlateCarree(),zorder=65)
 xticks=np.arange(np.ceil(lon_min/5)*5,np.floor(lon_max/5)*5+0.1,5)
 yticks=np.arange(np.ceil(lat_min/2)*2,np.floor(lat_max/2)*2+0.1,2)
@@ -175,11 +175,11 @@ ax.set_xticks(xticks,crs=ccrs.PlateCarree())
 ax.set_yticks(yticks,crs=ccrs.PlateCarree())
 ax.xaxis.set_major_formatter(LongitudeFormatter(number_format=".0f"))
 ax.yaxis.set_major_formatter(LatitudeFormatter(number_format=".0f"))
-ax.tick_params(axis="both",which="major",direction="out",length=4,width=0.8,labelsize=10,top=False,right=False)
+ax.tick_params(axis="both",which="major",direction="out",length=4,width=0.8,labelsize=12.0,top=False,right=False)
 city_legend=(Line2D([0],[0],marker="o",markerfacecolor="white",markeredgecolor="black",markeredgewidth=1.05,markersize=7,linestyle="None"),Line2D([0],[0],marker="o",markerfacecolor="white",markeredgecolor="black",markeredgewidth=0.80,markersize=7*np.sqrt(0.28),linestyle="None"))
 legend_elements=[Patch(facecolor="#228B22",edgecolor="none"),Patch(facecolor="#ADFF2F",edgecolor="none"),Patch(facecolor="#DEB887",edgecolor="none"),Patch(facecolor="#FFFF00",edgecolor="none"),Patch(facecolor="#4da3ff",edgecolor="none"),Line2D([0],[0],marker="o",color="red",markerfacecolor="none",markeredgecolor="red",markersize=8,linewidth=0),city_legend,Line2D([0],[0],color=contour_color,lw=1.5,linestyle="--"),Line2D([0],[0],color="red",lw=1.4,linestyle="--")]
 legend_labels=["Forest","Grassland","Desert","Cropland","Lakes","Study site","City","Precipitation boundary","Monsoon boundary"]
-leg=ax.legend(handles=legend_elements,labels=legend_labels,handler_map={tuple:HandlerTuple(ndivide=1,pad=0)},loc="upper right",bbox_to_anchor=(0.995,0.995),frameon=True,facecolor="white",framealpha=0.95,edgecolor="none",fontsize=8.5,borderpad=0.35,labelspacing=0.45,handlelength=2.0,handletextpad=0.6,ncol=2,columnspacing=0.9)
+leg=ax.legend(handles=legend_elements,labels=legend_labels,handler_map={tuple:HandlerTuple(ndivide=1,pad=0)},loc="upper right",bbox_to_anchor=(0.995,0.995),frameon=True,facecolor="white",framealpha=0.95,edgecolor="none",fontsize=10.5,borderpad=0.35,labelspacing=0.32,handlelength=1.6,handletextpad=0.6,ncol=2,columnspacing=0.65)
 leg.set_zorder(70)
 fig.canvas.draw()
 renderer=fig.canvas.get_renderer()

@@ -9,11 +9,11 @@ from matplotlib.gridspec import GridSpec
 mpl.rcParams["mathtext.fontset"]="stix"
 mpl.rcParams["font.family"]="Times New Roman"
 mpl.rcParams["savefig.dpi"]=600
-mpl.rcParams["font.size"]=24
-mpl.rcParams["axes.labelsize"]=26
+mpl.rcParams["font.size"]=28.5
+mpl.rcParams["axes.labelsize"]=30
 mpl.rcParams["xtick.labelsize"]=23
 mpl.rcParams["ytick.labelsize"]=23
-mpl.rcParams["legend.fontsize"]=21
+mpl.rcParams["legend.fontsize"]=25.0
 trw_dir = "D:/data/04 Tree rings"
 # Fig. 3 F and G. Rebuild the same core-level indices as the Spline chronologies.
 # Run this file with Python on the data workstation. Rscript 4.4.1 has dplR 1.7.8 and nlme 3.1-164.
@@ -273,19 +273,19 @@ def set_year_limits(ax,years,series,require_both=False):
     if valid.any():
         ax.set_xlim(float(years[valid].min())-1,float(years[valid].max())+1)
     else:
-        ax.text(0.5,0.5,"No valid observations",transform=ax.transAxes,ha="center",va="center",fontsize=16)
+        ax.text(0.5,0.5,"No valid observations",transform=ax.transAxes,ha="center",va="center",fontsize=19.0)
 def add_break_line(ax, year, *, label=False):
     ax.axvline(year, ymin=0.13 if label else 0, color=break_color,
                linestyle="--", linewidth=1.8, zorder=6)
     if label:
         ax.text(year,0.04,str(year),color=break_color,ha="center",va="bottom",
-                transform=ax.get_xaxis_transform(),fontsize=20,zorder=20)
+                transform=ax.get_xaxis_transform(),fontsize=23.5,zorder=20)
 
 
 def panel_stat(ax, text):
     # Centre the panel statistic above the curves.
     ax.text(0.5, 0.94, text, transform=ax.transAxes, ha="center", va="top",
-            fontsize=22, zorder=10, bbox=dict(fc="white",ec="none",pad=1.6))
+            fontsize=26.0, zorder=10, bbox=dict(fc="white",ec="none",pad=1.6))
 
 
 
@@ -344,8 +344,8 @@ ratio_D=mean_dead_live_ratio(rw_plot["dead_std"],rw_plot["live_std"])
 ratio_E=mean_dead_live_ratio(bi_plot["dead_std"],bi_plot["live_std"])
 ratio_D_text="Dead/Live = NA" if pd.isna(ratio_D) else f"Dead/Live = {ratio_D:.1f}"
 ratio_E_text="Dead/Live = NA" if pd.isna(ratio_E) else f"Dead/Live = {ratio_E:.1f}"
-fig=plt.figure(figsize=(18.4,22.4))
-gs=GridSpec(4,2,figure=fig,height_ratios=[1.32,1,1,1.04],hspace=0.21,wspace=0.225)
+fig=plt.figure(figsize=(18.4,23.6))
+gs=GridSpec(4,2,figure=fig,height_ratios=[1.5,1,1,1.04],hspace=0.25,wspace=0.255)
 axA=fig.add_subplot(gs[0,:])
 axB=fig.add_subplot(gs[1,0])
 axC=fig.add_subplot(gs[1,1])
@@ -354,27 +354,28 @@ axE=fig.add_subplot(gs[2,1])
 axF=fig.add_subplot(gs[3,0])
 axG=fig.add_subplot(gs[3,1])
 for panel in (axA, axB, axC, axD, axE, axF, axG):
-    panel.tick_params(axis='both', direction='out', length=5, width=1.2, labelsize=23)
+    panel.tick_params(axis='both', direction='out', length=5, width=1.2, labelsize=27.0)
 for group, columns in (("Live", live_cols), ("Dead", dead_cols)):
     for col in columns:
         axA.plot(df_trw.index, df_trw[col], zorder=1, **raw_styles[group])
 axA.plot(df_trw.index, live_mean, zorder=20, **mean_styles["Live"])
 axA.plot(df_trw.index, dead_mean, zorder=21, **mean_styles["Dead"])
 axA.axvline(break_year,ymin=0.105,color=break_color,linestyle="--",linewidth=2.4,zorder=25)
+axA.set_ylim(-0.95, max(9.2, axA.dataLim.ymax * 1.52))
 ymin,ymax=axA.get_ylim()
 yr=ymax-ymin
-axA.text(break_year,ymin+yr*0.03,f"{break_year}",color=break_color,fontsize=22,ha="center",va="bottom",zorder=26)
+axA.text(break_year,ymin+yr*0.03,f"{break_year}",color=break_color,fontsize=26.0,ha="center",va="bottom",zorder=26)
 table_data=[[f"Before {break_year}",f"{live_before:.2f}",f"{dead_before:.2f}"],[f"After {break_year}",f"{live_after:.2f}",f"{dead_after:.2f}"]]
-table=axA.table(cellText=table_data,colLabels=["Period","Live (mm)","Dead (mm)"],cellLoc="center",loc="upper right",bbox=[0.61,0.69,0.38,0.28],colWidths=[0.42,0.29,0.29])
+table=axA.table(cellText=table_data,colLabels=["Period","Live (mm)","Dead (mm)"],cellLoc="center",loc="upper right",bbox=[0.56,0.72,0.43,0.255],colWidths=[0.42,0.29,0.29])
 table.auto_set_font_size(False)
-table.set_fontsize(21)
+table.set_fontsize(25.0)
 table.set_zorder(30)
 for _,cell in table.get_celld().items():
     cell.set_linewidth(0.8)
     cell.set_facecolor((1,1,1,0.82))
     cell.set_zorder(30)
     cell.get_text().set_zorder(31)
-axA.text(0.01,0.96,"A",transform=axA.transAxes,fontsize=36,fontweight="bold",va="top")
+axA.text(0.01,0.96,"A",transform=axA.transAxes,fontsize=39.5,fontweight="bold",va="top")
 axA.set_ylabel("TRW (mm)")
 axA.yaxis.set_major_locator(mpl.ticker.MultipleLocator(2))
 legend_A = [
@@ -384,28 +385,28 @@ legend_A = [
     Line2D([], [], label="Mean of "+group.lower()+" trees", **mean_styles[group])
     for group in ("Live", "Dead")
 ]
-axA.legend(handles=legend_A,loc="upper left",bbox_to_anchor=(0.06,0.96),frameon=False,ncol=1,handlelength=2.2,handletextpad=0.7,borderpad=0.2,labelspacing=0.45,columnspacing=1.0,fontsize=19)
+axA.legend(handles=legend_A,loc="upper left",bbox_to_anchor=(0.06,0.96),frameon=False,ncol=1,handlelength=2.2,handletextpad=0.7,borderpad=0.2,labelspacing=0.45,columnspacing=1.0,fontsize=22.5)
 for spine in axA.spines.values():
     spine.set_linewidth(1.4)
 axB.plot(rw_plot["year"],rw_plot["live"],**series_styles["Live"])
 axB.plot(rw_plot["year"],rw_plot["dead"],**series_styles["Dead"])
-axB.text(0.02,0.95,"B",transform=axB.transAxes,ha="left",va="top",fontsize=32,fontweight="bold")
+axB.text(0.02,0.95,"B",transform=axB.transAxes,ha="left",va="top",fontsize=35.0,fontweight="bold")
 panel_stat(axB, text_rw)
 axB.set_ylabel("RWI")
 axC.plot(bi_plot["year"],bi_plot["live"],**series_styles["Live"])
 axC.plot(bi_plot["year"],bi_plot["dead"],**series_styles["Dead"])
-axC.text(0.02,0.95,"C",transform=axC.transAxes,ha="left",va="top",fontsize=32,fontweight="bold")
+axC.text(0.02,0.95,"C",transform=axC.transAxes,ha="left",va="top",fontsize=35.0,fontweight="bold")
 panel_stat(axC, text_bi)
 axC.set_ylabel("LWBI")
 axD.plot(rw_plot["year"],rw_plot["live_std"],**series_styles["Live"])
 axD.plot(rw_plot["year"],rw_plot["dead_std"],**series_styles["Dead"])
-axD.text(0.02,0.95,"D",transform=axD.transAxes,ha="left",va="top",fontsize=32,fontweight="bold")
+axD.text(0.02,0.95,"D",transform=axD.transAxes,ha="left",va="top",fontsize=35.0,fontweight="bold")
 panel_stat(axD, ratio_D_text)
 axD.set_ylabel("RWI variability")
 
 axE.plot(bi_plot["year"],bi_plot["live_std"],**series_styles["Live"])
 axE.plot(bi_plot["year"],bi_plot["dead_std"],**series_styles["Dead"])
-axE.text(0.02,0.95,"E",transform=axE.transAxes,ha="left",va="top",fontsize=32,fontweight="bold")
+axE.text(0.02,0.95,"E",transform=axE.transAxes,ha="left",va="top",fontsize=35.0,fontweight="bold")
 panel_stat(axE, ratio_E_text)
 axE.set_ylabel("LWBI variability")
 
@@ -432,7 +433,7 @@ def plot_quality(ax,letter,metric):
     ax.set_xlim(axD.get_xlim())
     ax.set_xticks(std_xticks)
     ax.set_xlabel("Year")
-    ax.set_ylabel(f"RWI {metric}",fontsize=25)
+    ax.set_ylabel(f"RWI {metric}",fontsize=27.5)
     if metric=="Rbar":
         ax.set_ylim(0.395,1.015)
         ax.set_yticks([0.4,0.5,0.6,0.7,0.8,0.9])
@@ -440,12 +441,12 @@ def plot_quality(ax,letter,metric):
         ax.set_ylim(0.68,1.069)
         ax.set_yticks([0.70,0.80,0.90,1.00])
         ax.axhline(.85,ls=(0,(3,2.3)),lw=1.65,color="#777777",zorder=1)
-        ax.text(0.5, 0.85, "0.85", ha="center", va="center", color="#565656", fontsize=18,
+        ax.text(0.5, 0.85, "0.85", ha="center", va="center", color="#565656", fontsize=21.0,
                 transform=ax.get_yaxis_transform(),bbox=dict(fc="white",ec="none",pad=1.5))
     for group in ("Live", "Dead"):
         sub=stats[(stats.proxy=="RWI")&(stats.group==group)&(stats.period=="Moving")]
         ax.plot(sub.center,sub[metric],zorder=4,label=group+" trees",**series_styles[group])
-    ax.text(0.02,0.95,letter,transform=ax.transAxes,ha="left",va="top",fontsize=32,fontweight="bold")
+    ax.text(0.02,0.95,letter,transform=ax.transAxes,ha="left",va="top",fontsize=35.0,fontweight="bold")
     for spine in ax.spines.values():
         spine.set_linewidth(1.3)
 

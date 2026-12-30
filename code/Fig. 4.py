@@ -147,12 +147,12 @@ def number(x):
 def render(r, p, estimate, low, high, raw_p, path, dpi=600):
     mpl.rcParams.update({"font.family":"Times New Roman", "mathtext.fontset":"stix",
                          "xtick.labelsize":23, "ytick.labelsize":23,
-                         "font.size":16, "axes.linewidth":1.0, "xtick.direction":"out",
+                         "font.size":19.5, "axes.linewidth":1.0, "xtick.direction":"out",
                          "ytick.direction":"out", "xtick.major.size":4.5,
                          "ytick.major.size":4.5, "axes.unicode_minus":True})
     fig = plt.figure(figsize=(16.8, 14.15), facecolor="white")
     grid = fig.add_gridspec(3,2, left=.128, right=.916, bottom=.112, top=.953,
-                            hspace=.395,wspace=.375,height_ratios=[1,1,1.03])
+                            hspace=.48,wspace=.46,height_ratios=[1,1,1.03])
     axes = grid.subplots()
     # Only reorder the display. Computation always uses live/dead pairs by proxy.
     order = [0, 2, 1, 3]
@@ -163,33 +163,33 @@ def render(r, p, estimate, low, high, raw_p, path, dpi=600):
               "RWI (Dead trees)", "LWBI (Dead trees)")
     ink = "#1a3140"
     for i, ax in enumerate(axes.ravel()):
-        ax.text(-.18, 1.035, "ABCDEF"[i], size=25, weight="bold", transform=ax.transAxes,
+        ax.text(-.18, 1.035, "ABCDEF"[i], size=27.5, weight="bold", transform=ax.transAxes,
                 ha="left", va="bottom")
         if i < 4:
             im = ax.imshow(r[i], cmap="RdBu_r", aspect="auto", origin="upper", vmin=-1, vmax=1)
-            ax.set_title(titles[i], fontsize=20, pad=12)
+            ax.set_title(titles[i], fontsize=24.0, pad=12)
             ax.set_xticks(np.arange(12),range(1,13))
             ax.set_yticks(np.arange(7),[f"{v} ({number(avg)})" for v,avg in zip(VARS,mean_r[i])])
             ax.tick_params(pad=4)
             for row,col in np.argwhere(p[i] < STAR_ALPHA):
-                ax.text(col,row+0.09,"*",ha="center",va="center",fontsize=18,weight="bold",
+                ax.text(col,row+0.09,"*",ha="center",va="center",fontsize=22.0,weight="bold",
                         color="black")
             if i % 2 == 0:
-                ax.set_ylabel("Climate variable", fontsize=18, labelpad=7)
+                ax.set_ylabel("Climate variable", fontsize=22.0, labelpad=7)
             if i >= 2:
-                ax.set_xlabel("Month", fontsize=17, labelpad=3)
+                ax.set_xlabel("Month", fontsize=20.5, labelpad=3)
         else:
             j = i-4
-            ax.set_title(f"{PROXIES[j]} (May–August)",fontsize=20,pad=12)
+            ax.set_title(f"{PROXIES[j]} (May–August)",fontsize=24.0,pad=12)
             ax.set_xlim(-.30,.30)
             ax.set_ylim(6.5,-.5)
             ax.set_xticks(np.arange(-.2,.21,.1))
             ax.xaxis.set_major_formatter(FuncFormatter(lambda v,pos: "0" if abs(v)<1e-7
                                                        else f"{v:.1f}".replace("-","−")))
             ax.set_yticks(range(7), VARS)
-            ax.set_xlabel(r"Mean $\Delta r$ (dead − live)", fontsize=18,labelpad=5)
+            ax.set_xlabel(r"Mean $\Delta r$ (dead − live)", fontsize=22.0,labelpad=5)
             if j==0:
-                ax.set_ylabel("Climate variable", fontsize=18,labelpad=7)
+                ax.set_ylabel("Climate variable", fontsize=22.0,labelpad=7)
             for row in (0,2,4,6):
                 ax.axhspan(row-.5,row+.5,facecolor="#f1f4f6",lw=0,zorder=0)
             ax.axvline(0,color="#606975",lw=1.35,ls=(0,(4,3)),zorder=1)
@@ -199,15 +199,15 @@ def render(r, p, estimate, low, high, raw_p, path, dpi=600):
                     ax.annotate("*", xy=(hi if side > 0 else lo, row),
                                 xytext=(side*5, -2.7), textcoords="offset points",
                                 ha="left" if side > 0 else "right", va="center",
-                                fontsize=18, weight="bold", color="black", zorder=4)
+                                fontsize=22.0, weight="bold", color="black", zorder=4)
                 ax.errorbar(pt,row,xerr=[[pt-lo],[hi-pt]],fmt="o",ms=8.5,
                             color=ink,elinewidth=2,capsize=4,capthick=1.55,zorder=3)
     fig.align_ylabels(axes[:,0])
     cax=fig.add_axes([.94,axes[1,1].get_position().y0,.013,
                       axes[0,1].get_position().y1-axes[1,1].get_position().y0])
     bar=fig.colorbar(im,cax=cax,ticks=np.linspace(-1,1,9))
-    bar.ax.tick_params(labelsize=14)
-    bar.set_label(r"First-difference correlation ($r$)",fontsize=18,labelpad=9)
+    bar.ax.tick_params(labelsize=17.0)
+    bar.set_label(r"First-difference correlation ($r$)",fontsize=22.0,labelpad=9)
     fig.savefig(path,facecolor="white",dpi=dpi,bbox_inches="tight",pad_inches=.16)
     plt.close(fig)
 

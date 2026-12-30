@@ -92,11 +92,11 @@ def compute():
 
 
 def draw(summaries, freq, target=TARGET, dpi=600):
-    mpl.rcParams.update({"font.family":"Times New Roman", "font.size":17,
+    mpl.rcParams.update({"font.family":"Times New Roman", "font.size":20.5,
                          "axes.labelcolor":INK, "text.color":INK, "xtick.color":INK,
                          "ytick.color":INK, "xtick.direction":"out", "ytick.direction":"out"})
-    fig, (a,b) = plt.subplots(1,2,figsize=(16.7,7.05))
-    fig.subplots_adjust(left=.077,right=.988,bottom=.20,top=.959,wspace=.236)
+    fig, (a,b) = plt.subplots(1,2,figsize=(16.7,7.65))
+    fig.subplots_adjust(left=.077,right=.988,bottom=.20,top=.959,wspace=.27)
     for tag,ax in zip("AB",(a,b)):
         ax.set_ylim(0,105)
         ax.set_yticks(range(0,101,20))
@@ -104,15 +104,15 @@ def draw(summaries, freq, target=TARGET, dpi=600):
         for side in ("bottom","left"):
             ax.spines[side].set_color("#526373")
             ax.spines[side].set_linewidth(1.1)
-        ax.tick_params(axis="both", labelsize=16, length=5, width=1, pad=5)
-        ax.text(.025,.984,tag,transform=ax.transAxes,ha="left",va="top",fontsize=24,weight="bold")
+        ax.tick_params(axis="both", labelsize=19.0, length=5, width=1, pad=5)
+        ax.text(.025,.984,tag,transform=ax.transAxes,ha="left",va="top",fontsize=29.0,weight="bold")
     a.set_xlim(0,100)
     a.set_xticks(range(0,101,20))
     a.plot([0,100],[0,100],color="#96A0AC",lw=1.25,ls=(0,(5,4)),zorder=0)
     a.axvline(20,color="#8A98A6",lw=1.25,ls=(0,(2,3)),zorder=0)
-    a.set_ylabel("Cumulative share of positive anomalies (%)",fontsize=18,labelpad=7)
-    a.set_xlabel("Top-ranked days with positive anomalies (%)",fontsize=18,labelpad=7)
-    a.text(.775,.418,"Share from top 20%",ha="center",va="center",fontsize=17,weight="bold",transform=a.transAxes)
+    a.set_ylabel("Cumulative share of positive anomalies (%)",fontsize=21.5,labelpad=7)
+    a.set_xlabel("Top-ranked days with positive anomalies (%)",fontsize=21.5,labelpad=7)
+    a.text(.775,.418,"Share from top 20%",ha="center",va="center",fontsize=20.5,weight="bold",transform=a.transAxes)
     line_alpha = .82
     for idx,(group,color) in enumerate(COLORS.items()):
         avg, low, high = summaries[group]
@@ -122,11 +122,11 @@ def draw(summaries, freq, target=TARGET, dpi=600):
         a.scatter(20,share,s=39,edgecolor="white",linewidth=.7,color=color,zorder=5)
         y=.332-idx*.086
         a.plot([.595,.675],[y,y],color=color,ls="-",alpha=line_alpha,lw=2.8,transform=a.transAxes)
-        a.text(.70,y,group,va="center",ha="left",fontsize=16,transform=a.transAxes)
-        a.text(.949,y,f"{share:.0f}%",va="center",ha="right",fontsize=17,weight="bold",
+        a.text(.70,y,group,va="center",ha="left",fontsize=19.0,transform=a.transAxes)
+        a.text(.949,y,f"{share:.0f}%",va="center",ha="right",fontsize=20.5,weight="bold",
                color=color,transform=a.transAxes)
-    b.set_ylabel("High-growth days (%)",fontsize=18,labelpad=7)
-    b.set_xlabel("Daily precipitation (mm)",fontsize=18,labelpad=7)
+    b.set_ylabel("High-growth days (%)",fontsize=21.5,labelpad=7)
+    b.set_xlabel("Daily precipitation (mm)",fontsize=21.5,labelpad=7)
     b.set_xlim(-.53,len(LABELS)-.47)
     x=np.arange(len(LABELS))
     b.set_xticks(x,LABELS)
@@ -140,7 +140,7 @@ def draw(summaries, freq, target=TARGET, dpi=600):
         b.errorbar(pos,p,yerr=[p-lo,hi-p],fmt="none",ecolor=INK,elinewidth=1.15,
                    capsize=3.6,capthick=1.15,zorder=4)
     b.legend(handles=[Patch(facecolor=c,alpha=1.0,label=g) for g,c in COLORS.items()],
-             loc="upper left",bbox_to_anchor=(.112,.991),frameon=False,ncol=3,fontsize=16,
+             loc="upper left",bbox_to_anchor=(.112,.991),frameon=False,ncol=3,fontsize=19.0,
              columnspacing=1.05,handlelength=1.25,handletextpad=.4)
     fig.align_xlabels([a, b])
     fig.savefig(target,dpi=dpi,bbox_inches="tight",pad_inches=.17,facecolor="white")
